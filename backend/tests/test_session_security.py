@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
@@ -174,3 +176,81 @@ def test_should_require_token_matrix():
     assert should_require_token("/health", "GET") is False
     # Non-sensitive writes (none expected, but be explicit)
     assert should_require_token("/api/v1/workflow/validate", "POST") is True
+
+
+def test_native_clients_receive_the_published_token(tmp_path, monkeypatch):
+    """The Rust launcher and Tauri shell cannot read the injected page.
+
+    They authenticate by reading the token file the backend publishes into the
+    application data directory. A missing or world-readable file would silently
+    break every lifecycle operation, so its presence and mode are part of the
+    contract.
+    """
+    import json
+    import os
+    import stat
+    import subprocess
+    import sys
+
+    env = os.environ.copy()
+    env.update(BERRY_DATA_DIR=str(tmp_path / "data"), AI_WORKFLOW_ENGINE_DIR=str(tmp_path / "engines"),
+               BERRY_SESSION_TOKEN="native-token-fixture")
+    script = """
+import json, os, stat
+from fastapi.testclient import TestClient
+from app.main import app
+from app.core.session import session_manager
+
+with TestClient(app) as client:  # runs startup, which publishes the token
+    pass
+path = os.path.join(os.environ["BERRY_DATA_DIR"], "session-token")
+mode = stat.S_IMODE(os.stat(path).st_mode)
+print(json.dumps({
+    "token": open(path, encoding="utf-8").read().strip(),
+    "mode": mode,
+    "matches": open(path, encoding="utf-8").read().strip() == session_manager.get_token(),
+}))
+"""
+    result = subprocess.run([sys.executable, "-c", script], env=env, capture_output=True,
+                            text=True, cwd=Path(__file__).resolve().parents[1], timeout=60, check=True)
+    published = json.loads(result.stdout.strip().splitlines()[-1])
+    assert published["token"] == "native-token-fixture"
+    assert published["matches"] is True
+    if os.name != "nt":
+        assert published["mode"] == 0o600
+
+
+def test_native_token_file_authenticates_a_lifecycle_request(tmp_path):
+    """A request carrying the published token must be admitted, not refused."""
+    import json
+    import os
+    import subprocess
+    import sys
+
+    env = os.environ.copy()
+    env.update(BERRY_DATA_DIR=str(tmp_path / "data2"), AI_WORKFLOW_ENGINE_DIR=str(tmp_path / "engines2"),
+               BERRY_SESSION_TOKEN="native-token-lifecycle")
+    script = """
+import json, os
+from fastapi.testclient import TestClient
+from app.main import app
+from app.core.session import session_manager
+
+session_manager.publish_token()
+token = open(os.path.join(os.environ["BERRY_DATA_DIR"], "session-token"), encoding="utf-8").read().strip()
+client = TestClient(app)
+without = client.post("/api/v1/manager/shutdown", json={"force": False}).status_code
+with_token = client.post("/api/v1/manager/shutdown", json={"force": False},
+                         headers={"X-Session-Token": token}).status_code
+print(json.dumps({"without": without, "with_token": with_token}))
+"""
+    result = subprocess.run([sys.executable, "-c", script], env=env, capture_output=True,
+                            text=True, cwd=Path(__file__).resolve().parents[1], timeout=60, check=True)
+    outcome = json.loads(result.stdout.strip().splitlines()[-1])
+    assert outcome["without"] == 401
+    assert outcome["with_token"] != 401
+
+
+def test_projects_collection_post_requires_token():
+    """The collection route must be covered by the prefix, not only its children."""
+    assert should_require_token("/api/v1/projects", "POST") is True

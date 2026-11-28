@@ -10,11 +10,17 @@ Enforces:
 import logging
 import os
 import secrets
+from pathlib import Path
 from typing import Optional, Set
 from fastapi import Request, WebSocket, status
 from fastapi.responses import JSONResponse
 
 logger = logging.getLogger(__name__)
+
+# Filename (inside the application data directory) that carries the per-launch
+# token to the native launcher and desktop shell. Keep in sync with
+# `desktop-runtime/src/lib.rs::native_token_path`.
+NATIVE_TOKEN_FILENAME = "session-token"
 
 ALLOWED_ORIGINS: Set[str] = {
     "http://localhost:5173",
@@ -62,7 +68,7 @@ SENSITIVE_PREFIXES = (
     "/api/v1/installer/",
     "/api/v1/updates/",
     "/api/v1/custom-providers",
-    "/api/v1/projects/",
+    "/api/v1/projects",
 )
 
 # GETs under these prefixes still touch secrets and require a token.
@@ -97,6 +103,30 @@ class SessionManager:
 
     def get_token(self) -> str:
         return self._session_token
+
+    def publish_token(self) -> Optional[Path]:
+        """Write the token to the application data directory for native clients.
+
+        The Rust launcher and Tauri shell call this backend over plain HTTP and
+        cannot read an injected page, so they need a delivery channel that does
+        not depend on a browser. The file stays inside the app-owned data
+        directory and is restricted to the current user (owner-only on POSIX,
+        inherited user ACLs on Windows). A failure to publish is reported, never
+        swallowed: a native client without the token would silently lose every
+        lifecycle operation.
+        """
+        from app.storage.db import get_default_data_dir
+
+        token_file = get_default_data_dir() / NATIVE_TOKEN_FILENAME
+        try:
+            token_file.parent.mkdir(parents=True, exist_ok=True)
+            token_file.write_text(self._session_token, encoding="utf-8")
+            if hasattr(os, "chmod") and os.name != "nt":
+                os.chmod(token_file, 0o600)
+            return token_file
+        except OSError as error:
+            logger.error("Could not publish the session token for native clients: %s", error)
+            return None
 
     def is_valid_token(self, token: Optional[str]) -> bool:
         if not token:

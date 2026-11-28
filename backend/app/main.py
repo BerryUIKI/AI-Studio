@@ -159,6 +159,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     setup_logging()
     setup_no_proxy()
     logger.info("Berry AI Studio API starting up...")
+    # Native clients (Rust launcher, Tauri shell) cannot read the injected page,
+    # so the token is also published inside the app-owned data directory.
+    pinned = session_manager.publish_token()
+    if pinned is not None:
+        logger.info("Session token published for native clients: %s", pinned)
+    else:
+        logger.warning(
+            "Native clients (berry.exe launcher, desktop shell) will not be able to "
+            "authenticate lifecycle requests until the session token can be published."
+        )
     await task_store.reconcile_interrupted()
     
     # Startup reconciliation: reconcile orphan cache entries whose assets are missing
