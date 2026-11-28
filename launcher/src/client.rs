@@ -107,6 +107,7 @@ pub struct CliCreativeResult {
 pub struct BerryClient {
     base_url: String,
     agent: ureq::Agent,
+    token: Option<String>,
 }
 
 impl BerryClient {
@@ -118,19 +119,49 @@ impl BerryClient {
         Self {
             base_url: format!("http://127.0.0.1:{}", port),
             agent,
+            token: berry_runtime::bootstrap::read_session_token(),
+        }
+    }
+
+    /// Attach the per-launch session token to a prepared request.
+    ///
+    /// The backend requires it on sensitive lifecycle and execution routes, so
+    /// every call must present it; without it the request fails with HTTP 401
+    /// rather than silently doing nothing.
+    fn get(&self, url: &str) -> ureq::RequestBuilder<ureq::typestate::WithoutBody> {
+        let request = self.agent.get(url);
+        match &self.token {
+            Some(token) => request.header("X-Session-Token", token),
+            None => request,
+        }
+    }
+
+    fn post(&self, url: &str) -> ureq::RequestBuilder<ureq::typestate::WithBody> {
+        let request = self.agent.post(url);
+        match &self.token {
+            Some(token) => request.header("X-Session-Token", token),
+            None => request,
+        }
+    }
+
+    fn delete(&self, url: &str) -> ureq::RequestBuilder<ureq::typestate::WithoutBody> {
+        let request = self.agent.delete(url);
+        match &self.token {
+            Some(token) => request.header("X-Session-Token", token),
+            None => request,
         }
     }
 
     pub fn get_status(&self) -> Result<ManagerStatusResponse, String> {
         let url = format!("{}/api/v1/manager/status", self.base_url);
-        let mut resp = self.agent.get(&url).call().map_err(|e| format!("HTTP request failed: {}", e))?;
+        let mut resp = self.get(&url).call().map_err(|e| format!("HTTP request failed: {}", e))?;
         resp.body_mut().read_json::<ManagerStatusResponse>().map_err(|e| format!("JSON decode failed: {}", e))
     }
 
     pub fn shutdown(&self, force: bool) -> Result<ShutdownResponse, String> {
         let url = format!("{}/api/v1/manager/shutdown", self.base_url);
         let payload = serde_json::json!({ "force": force });
-        let mut resp = self.agent.post(&url)
+        let mut resp = self.post(&url)
             .send_json(payload)
             .map_err(|e| format!("Shutdown request failed: {}", e))?;
         resp.body_mut().read_json::<ShutdownResponse>().map_err(|e| format!("JSON decode failed: {}", e))
@@ -138,70 +169,70 @@ impl BerryClient {
 
     pub fn list_models(&self) -> Result<Vec<ModelRecord>, String> {
         let url = format!("{}/api/v1/models", self.base_url);
-        let mut resp = self.agent.get(&url).call().map_err(|e| format!("Failed to list models: {}", e))?;
+        let mut resp = self.get(&url).call().map_err(|e| format!("Failed to list models: {}", e))?;
         resp.body_mut().read_json::<Vec<ModelRecord>>().map_err(|e| format!("JSON decode failed: {}", e))
     }
 
     pub fn rescan_models(&self) -> Result<Vec<ModelRecord>, String> {
         let url = format!("{}/api/v1/models/rescan", self.base_url);
-        let mut resp = self.agent.post(&url).send_empty().map_err(|e| format!("Failed to rescan models: {}", e))?;
+        let mut resp = self.post(&url).send_empty().map_err(|e| format!("Failed to rescan models: {}", e))?;
         resp.body_mut().read_json::<Vec<ModelRecord>>().map_err(|e| format!("JSON decode failed: {}", e))
     }
 
     pub fn list_model_roots(&self) -> Result<Vec<ModelRoot>, String> {
         let url = format!("{}/api/v1/models/roots", self.base_url);
-        let mut resp = self.agent.get(&url).call().map_err(|e| format!("Failed to list roots: {}", e))?;
+        let mut resp = self.get(&url).call().map_err(|e| format!("Failed to list roots: {}", e))?;
         resp.body_mut().read_json::<Vec<ModelRoot>>().map_err(|e| format!("JSON decode failed: {}", e))
     }
 
     pub fn add_model_root(&self, path: &str, label: &str) -> Result<ModelRoot, String> {
         let url = format!("{}/api/v1/models/roots", self.base_url);
         let payload = serde_json::json!({ "path": path, "label": label });
-        let mut resp = self.agent.post(&url).send_json(payload).map_err(|e| format!("Failed to add root: {}", e))?;
+        let mut resp = self.post(&url).send_json(payload).map_err(|e| format!("Failed to add root: {}", e))?;
         resp.body_mut().read_json::<ModelRoot>().map_err(|e| format!("JSON decode failed: {}", e))
     }
 
     pub fn remove_model_root(&self, root_id: &str) -> Result<(), String> {
         let url = format!("{}/api/v1/models/roots/{}", self.base_url, root_id);
-        self.agent.delete(&url).call().map_err(|e| format!("Failed to remove root: {}", e))?;
+        self.delete(&url).call().map_err(|e| format!("Failed to remove root: {}", e))?;
         Ok(())
     }
 
     pub fn start_engine(&self, engine_type: &str) -> Result<(), String> {
         let path = if engine_type == "webui" { "webui/start" } else { "start" };
         let url = format!("{}/api/v1/runtime/{}", self.base_url, path);
-        self.agent.post(&url).send_empty().map_err(|e| format!("Failed to start {}: {}", engine_type, e))?;
+        self.post(&url).send_empty().map_err(|e| format!("Failed to start {}: {}", engine_type, e))?;
         Ok(())
     }
 
     pub fn stop_engine(&self, engine_type: &str) -> Result<(), String> {
         let path = if engine_type == "webui" { "webui/stop" } else { "stop" };
         let url = format!("{}/api/v1/runtime/{}", self.base_url, path);
-        self.agent.post(&url).send_empty().map_err(|e| format!("Failed to stop {}: {}", engine_type, e))?;
+        self.post(&url).send_empty().map_err(|e| format!("Failed to stop {}: {}", engine_type, e))?;
         Ok(())
     }
 
     pub fn install_engine(&self, engine_type: &str) -> Result<(), String> {
         let url = format!("{}/api/v1/runtime/{}/install", self.base_url, engine_type);
-        self.agent.post(&url).send_empty().map_err(|e| format!("Failed to trigger install: {}", e))?;
+        self.post(&url).send_empty().map_err(|e| format!("Failed to trigger install: {}", e))?;
         Ok(())
     }
 
     pub fn update_engine(&self, engine_type: &str) -> Result<EngineUpdateManifest, String> {
         let url = format!("{}/api/v1/runtime/{}/update", self.base_url, engine_type);
-        let mut resp = self.agent.post(&url).send_empty().map_err(|e| format!("Failed to update engine: {}", e))?;
+        let mut resp = self.post(&url).send_empty().map_err(|e| format!("Failed to update engine: {}", e))?;
         resp.body_mut().read_json::<EngineUpdateManifest>().map_err(|e| format!("JSON decode failed: {}", e))
     }
 
     pub fn check_updates(&self) -> Result<serde_json::Value, String> {
         let url = format!("{}/api/v1/updates/check", self.base_url);
-        let mut resp = self.agent.get(&url).call().map_err(|e| format!("Failed to check updates: {}", e))?;
+        let mut resp = self.get(&url).call().map_err(|e| format!("Failed to check updates: {}", e))?;
         resp.body_mut().read_json::<serde_json::Value>().map_err(|e| format!("JSON decode failed: {}", e))
     }
 
     pub fn trigger_app_update(&self) -> Result<serde_json::Value, String> {
         let url = format!("{}/api/v1/updates/app", self.base_url);
-        let mut resp = self.agent.post(&url).send_empty().map_err(|e| format!("Failed to update application: {}", e))?;
+        let mut resp = self.post(&url).send_empty().map_err(|e| format!("Failed to update application: {}", e))?;
         resp.body_mut().read_json::<serde_json::Value>().map_err(|e| format!("JSON decode failed: {}", e))
     }
 
@@ -211,7 +242,11 @@ impl BerryClient {
             .timeout_global(Some(Duration::from_secs(300)))
             .build()
             .new_agent();
-        let mut resp = creative_agent.post(&url)
+        let request = match &self.token {
+            Some(token) => creative_agent.post(&url).header("X-Session-Token", token),
+            None => creative_agent.post(&url),
+        };
+        let mut resp = request
             .send_json(payload)
             .map_err(|e| format!("Creative execution request failed: {}", e))?;
         resp.body_mut().read_json::<CliCreativeResult>().map_err(|e| format!("JSON decode failed: {}", e))
@@ -223,7 +258,7 @@ impl BerryClient {
         } else {
             format!("{}{}", self.base_url, path_or_url)
         };
-        let mut resp = self.agent.get(&url).call().map_err(|e| format!("Failed to download asset from {}: {}", url, e))?;
+        let mut resp = self.get(&url).call().map_err(|e| format!("Failed to download asset from {}: {}", url, e))?;
         let mut bytes = Vec::new();
         std::io::Read::read_to_end(&mut resp.body_mut().as_reader(), &mut bytes)
             .map_err(|e| format!("Failed to read asset bytes: {}", e))?;
@@ -232,19 +267,19 @@ impl BerryClient {
 
     pub fn list_active_tasks(&self) -> Result<serde_json::Value, String> {
         let url = format!("{}/api/v1/tasks/active", self.base_url);
-        let mut resp = self.agent.get(&url).call().map_err(|e| format!("Failed to list active tasks: {}", e))?;
+        let mut resp = self.get(&url).call().map_err(|e| format!("Failed to list active tasks: {}", e))?;
         resp.body_mut().read_json::<serde_json::Value>().map_err(|e| format!("JSON decode failed: {}", e))
     }
 
     pub fn cancel_task(&self, task_id: &str) -> Result<serde_json::Value, String> {
         let url = format!("{}/api/v1/tasks/{}/cancel", self.base_url, task_id);
-        let mut resp = self.agent.post(&url).send_empty().map_err(|e| format!("Failed to cancel task {}: {}", task_id, e))?;
+        let mut resp = self.post(&url).send_empty().map_err(|e| format!("Failed to cancel task {}: {}", task_id, e))?;
         resp.body_mut().read_json::<serde_json::Value>().map_err(|e| format!("JSON decode failed: {}", e))
     }
 
     pub fn get_system_info(&self) -> Result<serde_json::Value, String> {
         let url = format!("{}/api/v1/system/info", self.base_url);
-        let mut resp = self.agent.get(&url).call().map_err(|e| format!("Failed to get system info: {}", e))?;
+        let mut resp = self.get(&url).call().map_err(|e| format!("Failed to get system info: {}", e))?;
         resp.body_mut().read_json::<serde_json::Value>().map_err(|e| format!("JSON decode failed: {}", e))
     }
 
@@ -259,7 +294,7 @@ impl BerryClient {
             "content_base64": b64,
             "media_type": if is_video { "video" } else { "image" }
         });
-        let mut resp = self.agent.post(&url)
+        let mut resp = self.post(&url)
             .send_json(payload)
             .map_err(|e| format!("Failed to upload asset: {}", e))?;
         let res: serde_json::Value = resp.body_mut().read_json().map_err(|e| format!("JSON decode failed: {}", e))?;
