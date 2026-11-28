@@ -236,7 +236,14 @@ pub fn shutdown_backend(
                 "stop_managed_engines": stop_managed_engines
             });
 
-            let resp = agent.post(&url).send_json(payload);
+            let token = bootstrap::read_session_token();
+            if token.is_none() {
+                log_msg("Session token file is unavailable; the shutdown request will be refused (401).");
+            }
+            let resp = match token {
+                Some(token) => agent.post(&url).header("X-Session-Token", &token).send_json(payload),
+                None => agent.post(&url).send_json(payload),
+            };
             match resp {
                 Ok(res) => {
                     log_msg(&format!("Backend shutdown acknowledged with status: {}", res.status()));
@@ -286,6 +293,7 @@ pub fn shutdown_backend(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::bootstrap::read_session_token;
 
     #[test]
     fn packaged_root_requires_an_explicit_python_runtime() {
@@ -324,6 +332,28 @@ mod tests {
         );
         assert_eq!(res, ShutdownResult::UnownedIgnored);
         assert!(child.is_none());
+    }
+
+    #[test]
+    fn session_token_is_read_from_the_application_data_directory() {
+        // The backend publishes the token here; a native client that cannot read
+        // it loses every lifecycle operation with HTTP 401.
+        let root = std::env::temp_dir().join(format!("berry-token-test-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let token_file = root.join("session-token");
+        let previous = std::env::var_os("BERRY_DATA_DIR");
+        std::env::set_var("BERRY_DATA_DIR", &root);
+
+        assert_eq!(read_session_token(), None, "missing file must not invent a token");        std::fs::write(&token_file, "  token-from-backend\n").unwrap();
+        assert_eq!(read_session_token().as_deref(), Some("token-from-backend"),
+                   "the token is trimmed before use");
+        std::fs::write(&token_file, "   \n").unwrap();
+        assert_eq!(read_session_token(), None, "blank content is not a token");
+        match previous {
+            Some(value) => std::env::set_var("BERRY_DATA_DIR", value),
+            None => std::env::remove_var("BERRY_DATA_DIR"),
+        }
+        let _ = std::fs::remove_dir_all(&root);
     }
 }
 

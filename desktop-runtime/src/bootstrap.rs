@@ -231,6 +231,22 @@ pub fn runtime_dir(root: &Path) -> PathBuf {
         .join(&identity[..16])
 }
 
+/// Per-launch session token published by the backend at startup.
+///
+/// The backend requires this token on sensitive lifecycle and execution routes.
+/// Native clients cannot read the token injected into the served page, so the
+/// backend mirrors it into the application data directory. Keep the filename in
+/// sync with `backend/app/core/session.py::NATIVE_TOKEN_FILENAME`.
+pub fn read_session_token() -> Option<String> {
+    let path = data_dir().join("session-token");
+    let token = std::fs::read_to_string(path).ok()?;
+    let token = token.trim();
+    if token.is_empty() {
+        return None;
+    }
+    Some(token.to_string())
+}
+
 pub fn managed_python(root: &Path) -> Option<PathBuf> {
     let directory = runtime_dir(root).join("python");
     let marker = std::fs::read(directory.join("berry-core-ready.json")).ok()?;
