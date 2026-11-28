@@ -1,5 +1,6 @@
 import { useUiText } from '../../i18n/useUiText';
 import { errorMessage as getErrorMessage } from '../../utils/errors';
+import { fetchWithSession } from '../../api/session';
 import { Dialog } from '../ui/Dialog';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -137,7 +138,7 @@ export const InpaintModal = () => {
       formData.append('file', blob, 'inpaint_mask.png');
 
       try {
-        const uploadResp = await fetch('/api/v1/creative/upload', {
+        const uploadResp = await fetchWithSession('/api/v1/creative/upload', {
           method: 'POST',
           body: formData,
         });

@@ -19,6 +19,7 @@ import { useCreativeStore } from '../../stores/useCreativeStore';
 import { useCanvasStore } from '../../stores/useCanvasStore';
 import { creativeRequestFromProvenance } from '../../utils/creativeReplay';
 import { downloadOriginalMedia, mediaCardFields } from '../../utils/media';
+import { fetchWithSession } from '../../api/session';
 import { CardMedia } from './CardMedia';
 import { useCreativeCapabilities } from '../../hooks/useCreativeCapabilities';
 
@@ -67,7 +68,7 @@ export const ImageCardNode = memo(({ id, data, selected }: NodeProps) => {
     try {
       const formData = new FormData();
       formData.append('file', file);
-      const resp = await fetch('/api/v1/creative/upload', {
+      const resp = await fetchWithSession('/api/v1/creative/upload', {
         method: 'POST',
         body: formData,
       });
