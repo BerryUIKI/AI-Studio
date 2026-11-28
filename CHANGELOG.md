@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+(none)
+
+## [0.1.2] - 2026-11-28
+
+Rolls the v0.1.1 candidate forward onto current `dev` so the shipped package
+contains the credential and session-token hardening that landed after the
+candidate branch was cut.
+
+### Security
+
+- Credentials: enforce 0600 permissions on the non-Windows credential file and
+  abort the save when the mode cannot be restricted, instead of silently
+  storing a world-readable secret (`#101`).
+- Settings: make the agent API key field write-only — the stored secret is
+  never re-displayed, an empty submission keeps the stored key, and the
+  placeholder hints at the redacted value (`#101`).
+- Session: require the per-launch session token on sensitive reads and
+  mutations (execution, engine lifecycle, downloads, credentials, shutdown)
+  and on the workflow websocket, stop publishing the token through
+  `/api/v1/info`, deliver it to the packaged app via the served index page
+  and to the dev server through an origin-gated endpoint (`#102`).
+- Native clients: publish the session token to the application data directory
+  and present it from the launcher and desktop shell, so engine lifecycle and
+  shutdown stop failing with HTTP 401; send the token on the two remaining
+  canvas uploads and protect `POST /api/v1/projects` (`#102`, `#252`).
+
 ## [0.1.1] - 2026-11-13
 
 First release candidate after the v0.1.0 baseline. Focused on review-driven
@@ -70,5 +96,6 @@ display scales, and clean Windows installation remain unverified; see
 [docs/RELEASE_ACCEPTANCE_GATE.md](docs/RELEASE_ACCEPTANCE_GATE.md) and the
 [2026-11-01 review follow-up](docs/reviews/2026-11-01-acceptance-follow-up.md).
 
-[Unreleased]: https://github.com/BerryUIKI/AI-Studio/compare/v0.1.0...HEAD
-[0.1.1]: https://github.com/BerryUIKI/AI-Studio/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/BerryUIKI/AI-Studio/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/BerryUIKI/AI-Studio/compare/v0.1.1...v0.1.2
+[0.1.1]: https://github.com/BerryUIKI/AI-Studio/compare/v0.1.0...v0.1.1
