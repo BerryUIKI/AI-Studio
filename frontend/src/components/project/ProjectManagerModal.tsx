@@ -31,7 +31,7 @@ export const ProjectManagerModal: React.FC<ProjectManagerModalProps> = ({ isOpen
     openProject,
     renameProject,
     deleteProject,
-    saveError,
+    saveError, saveConflict, saveProject, isSaving,
   } = useProjectStore();
 
   const isModalOpen = isOpen !== undefined ? isOpen : isManagerModalOpen;
@@ -70,7 +70,7 @@ export const ProjectManagerModal: React.FC<ProjectManagerModalProps> = ({ isOpen
 
   const handleSaveRename = async (id: string) => {
     if (editName.trim()) {
-      await renameProject(id, editName.trim());
+      if (!await renameProject(id, editName.trim())) return;
     }
     setEditingId(null);
   };
@@ -114,6 +114,12 @@ export const ProjectManagerModal: React.FC<ProjectManagerModalProps> = ({ isOpen
 
         {/* Toolbar & Search */}
         <div className="p-6 pb-2 flex flex-col gap-3">
+          {saveConflict && (
+            <button disabled={isSaving} className="rounded bg-indigo-600 px-3 py-2 text-white"
+              onClick={async () => { if (await saveProject(undefined, true)) handleClose(); }}>
+              {ui('saveProjectCopy')}
+            </button>
+          )}
           {saveError && <p role="alert" className="rounded-lg border border-rose-800 bg-rose-950/50 p-3 text-sm text-rose-200">{saveError}</p>}
           <div className="flex items-center justify-between gap-3">
             <div className="relative flex-1">

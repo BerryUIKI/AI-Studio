@@ -9,6 +9,10 @@ from app.schemas.project import Project, ProjectCreate, ProjectUpdate
 from app.storage.db import DatabaseManager, db_manager
 
 
+class ProjectConflictError(Exception):
+    """The project changed since this editor loaded it."""
+
+
 class ProjectStore:
     """Provides asynchronous CRUD for user projects and canvases."""
 
@@ -49,7 +53,7 @@ class ProjectStore:
     async def get_project(self, project_id: str) -> Optional[Project]:
         conn = await self.manager.get_connection()
         async with conn.execute(
-            "SELECT id, name, version, canvas_json, created_at, updated_at FROM projects WHERE id = ?",
+            "SELECT id, name, revision, version, canvas_json, created_at, updated_at FROM projects WHERE id = ?",
             (project_id,),
         ) as cursor:
             row = await cursor.fetchone()
@@ -62,6 +66,7 @@ class ProjectStore:
             return Project(
                 id=row["id"],
                 name=row["name"],
+                revision=row["revision"],
                 version=version_val,
                 canvas=canvas_dict,
                 created_at=row["created_at"],
@@ -71,7 +76,7 @@ class ProjectStore:
     async def list_projects(self) -> List[Project]:
         conn = await self.manager.get_connection()
         async with conn.execute(
-            "SELECT id, name, version, canvas_json, created_at, updated_at FROM projects ORDER BY updated_at DESC"
+            "SELECT id, name, revision, version, canvas_json, created_at, updated_at FROM projects ORDER BY updated_at DESC"
         ) as cursor:
             rows = await cursor.fetchall()
             result = []
@@ -84,6 +89,7 @@ class ProjectStore:
                     Project(
                         id=row["id"],
                         name=row["name"],
+                        revision=row["revision"],
                         version=version_val,
                         canvas=canvas_dict,
                         created_at=row["created_at"],
@@ -98,6 +104,9 @@ class ProjectStore:
         if not existing:
             return None
 
+        if existing.revision != update.expected_revision:
+            raise ProjectConflictError
+
         new_name = update.name if update.name is not None else existing.name
         new_version = update.version if update.version is not None else existing.version
         new_canvas = update.canvas if update.canvas is not None else existing.canvas
@@ -105,18 +114,22 @@ class ProjectStore:
             new_canvas["version"] = new_version
         now = datetime.now(timezone.utc).isoformat()
 
-        await conn.execute(
+        cursor = await conn.execute(
             """
             UPDATE projects
-            SET name = ?, version = ?, canvas_json = ?, updated_at = ?
-            WHERE id = ?
+            SET name = ?, version = ?, canvas_json = ?, updated_at = ?, revision = revision + 1
+            WHERE id = ? AND revision = ?
             """,
-            (new_name, new_version, json.dumps(new_canvas), now, project_id),
+            (new_name, new_version, json.dumps(new_canvas), now, project_id, update.expected_revision),
         )
         await conn.commit()
 
+        if cursor.rowcount != 1:
+            raise ProjectConflictError
+
         return Project(
             id=project_id,
+            revision=update.expected_revision + 1,
             name=new_name,
             version=new_version,
             canvas=new_canvas,

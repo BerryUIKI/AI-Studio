@@ -12,6 +12,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { useProjectStore } from '../../stores/useProjectStore';
 import { useCreativeStore } from '../../stores/useCreativeStore';
 import { useCreationReadiness } from './CreationSetup';
 import { CreativeTaskFeedback } from './CreativeTaskFeedback';
@@ -132,8 +133,11 @@ export const InpaintModal = () => {
     const canvas = canvasRef.current;
     if (!canvas || !referenceImage?.assetId || isGenerating || !ready) return;
 
+    const projectId = useProjectStore.getState().currentProject?.id;
+    const stillEditing = () => useProjectStore.getState().currentProject?.id === projectId
+      && canvasRef.current === canvas;
     canvas.toBlob(async (blob) => {
-      if (!blob) return;
+      if (!blob || !stillEditing()) return;
       const formData = new FormData();
       formData.append('file', blob, 'inpaint_mask.png');
 
@@ -145,6 +149,7 @@ export const InpaintModal = () => {
         if (!uploadResp.ok) throw new Error(ui("ui_failed_to_upload_mask"));
         const maskAsset = await uploadResp.json();
 
+        if (!stillEditing()) return;
         const res = await executeCreativeAction({
           action: 'inpaint',
           prompt: inpaintPrompt,
@@ -152,10 +157,11 @@ export const InpaintModal = () => {
           mask_image_id: maskAsset.id,
         });
 
-        if (res && res.success) {
+        if (stillEditing() && res && res.success) {
           closeModals();
         }
       } catch (err: unknown) {
+        if (!stillEditing()) return;
         useCreativeStore.setState({ error: getErrorMessage(err, ui("ui_inpainting_failed")) });
       }
     }, 'image/png');

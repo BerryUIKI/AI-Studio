@@ -1,14 +1,31 @@
 import { create } from 'zustand';
-import { Project } from '../types/project';
+import { useCreativeStore } from './useCreativeStore';
+import { Project, ProjectCanvasData } from '../types/project';
 import { useCanvasStore } from './useCanvasStore';
 import { fetchWithSession } from '../api/session';
 
 const STORAGE_ACTIVE_PROJECT_KEY = 'berry_last_active_project_id';
 const AUTOSAVE_DEBOUNCE_MS = 1500;
 
+let deletingId: string | null = null;
 let autosaveTimer: ReturnType<typeof setTimeout> | null = null;
 let hasPendingChangesWhileSaving = false;
 let saveCompletion: Promise<void> | null = null;
+
+function restoreWorkspace(canvas: Partial<ProjectCanvasData>) {
+  const defaults = useCreativeStore.getInitialState();
+  useCreativeStore.setState({
+    prompt: canvas.draft?.prompt ?? defaults.prompt,
+    negativePrompt: canvas.draft?.negativePrompt ?? defaults.negativePrompt,
+    referenceImage: null,
+    inpaintModalOpen: false,
+    upscaleModalOpen: false,
+    videoModalOpen: false,
+    generationNotice: null,
+    error: null,
+  });
+  useCanvasStore.getState().loadCanvas(canvas);
+}
 
 export interface ProjectState {
   currentProject: Project | null;
@@ -17,6 +34,7 @@ export interface ProjectState {
   isSaving: boolean;
   isDirty: boolean;
   lastSavedAt: string | null;
+  saveConflict: boolean;
   saveError: string | null;
   autosaveStatus: 'saved' | 'saving' | 'dirty' | 'error';
   isManagerModalOpen: boolean;
@@ -26,7 +44,7 @@ export interface ProjectState {
   fetchProjects: () => Promise<Project[]>;
   createProject: (name?: string) => Promise<Project | null>;
   openProject: (projectId: string) => Promise<boolean>;
-  saveProject: (projectId?: string) => Promise<boolean>;
+  saveProject: (projectId?: string, asCopy?: boolean) => Promise<boolean>;
   renameProject: (projectId: string, newName: string) => Promise<boolean>;
   deleteProject: (projectId: string) => Promise<boolean>;
   markDirty: () => void;
@@ -41,6 +59,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   isSaving: false,
   isDirty: false,
   lastSavedAt: null,
+  saveConflict: false,
   saveError: null,
   autosaveStatus: 'saved',
   isManagerModalOpen: false,
@@ -110,7 +129,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         });
 
         // Restore canvas layout, viewport, asset references, and generation history
-        useCanvasStore.getState().loadCanvas(projectToLoad.canvas);
+        restoreWorkspace(projectToLoad.canvas);
         await get().fetchProjects();
         return projectToLoad;
       }
@@ -162,11 +181,12 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         projects: [newProj, ...state.projects.filter((p) => p.id !== newProj.id)],
         isDirty: false,
         autosaveStatus: 'saved',
+        saveError: null,
         lastSavedAt: newProj.updated_at,
       }));
 
       // Reset canvas for the new project
-      useCanvasStore.getState().loadCanvas(newProj.canvas);
+      restoreWorkspace(newProj.canvas);
       return newProj;
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Create project failed';
@@ -200,12 +220,13 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         currentProject: proj,
         isDirty: false,
         autosaveStatus: 'saved',
+        saveError: null,
         lastSavedAt: proj.updated_at,
         isManagerModalOpen: false,
       });
 
       // Restore complete canvas state
-      useCanvasStore.getState().loadCanvas(proj.canvas);
+      restoreWorkspace(proj.canvas);
       await get().fetchProjects();
       return true;
     } catch (err) {
@@ -217,9 +238,10 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     }
   },
 
-  saveProject: async (projectId?: string) => {
+  saveProject: async (projectId?: string, asCopy = false) => {
+    if (get().saveConflict && !asCopy) return false;
     const targetId = projectId || get().currentProject?.id;
-    if (!targetId) return false;
+    if (!targetId || targetId === deletingId) return false;
 
     // Prevent autosave from overwriting if active project has already switched
     if (get().currentProject?.id !== targetId) {
@@ -243,37 +265,53 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 
     try {
       const canvasState = useCanvasStore.getState();
-      const nextVersion = (currentProj.version || 1) + 1;
+      const { prompt, negativePrompt } = useCreativeStore.getState();
+      const version = currentProj.version;
       const canvasPayload = {
-        version: nextVersion,
+        version,
+        draft: { prompt, negativePrompt },
         nodes: canvasState.nodes,
         edges: canvasState.edges,
         viewport: canvasState.viewport,
         generationHistory: canvasState.generationHistory,
       };
 
-      const resp = await fetchWithSession(`/api/v1/projects/${targetId}`, {
-        method: 'PUT',
+      const resp = await fetchWithSession(asCopy ? '/api/v1/projects' : `/api/v1/projects/${targetId}`, {
+        method: asCopy ? 'POST' : 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: currentProj.name,
-          version: nextVersion,
+          name: asCopy ? `${currentProj.name} (copy)` : currentProj.name,
+          expected_revision: asCopy ? undefined : currentProj.revision,
+          version,
           canvas: canvasPayload,
         }),
       });
 
+      if (resp.status === 409) {
+        set({ saveConflict: true, isDirty: true });
+        throw new Error('Another editor changed this project. Save a copy in Projects to keep your edits.');
+      }
       if (!resp.ok) throw new Error(`Save failed with HTTP ${resp.status}`);
       const updated: Project = await resp.json();
 
       // Only update local state if target project is still current
       if (get().currentProject?.id === targetId) {
+        if (asCopy) {
+          useCreativeStore.getState().closeModals();
+          useCreativeStore.getState().setReferenceImage(null);
+        }
+        if (asCopy && typeof localStorage !== 'undefined') {
+          localStorage.setItem(STORAGE_ACTIVE_PROJECT_KEY, updated.id);
+        }
         set((state) => ({
+          saveConflict: false,
           currentProject: {
             ...updated,
             // Keep current local nodes/edges if modifications were made while saving
             canvas: hasPendingChangesWhileSaving ? currentProj.canvas : updated.canvas,
           },
-          projects: state.projects.map((p) => (p.id === updated.id ? updated : p)),
+          projects: asCopy ? [updated, ...state.projects]
+            : state.projects.map((p) => (p.id === updated.id ? updated : p)),
           isDirty: hasPendingChangesWhileSaving,
           autosaveStatus: hasPendingChangesWhileSaving ? 'dirty' : 'saved',
           lastSavedAt: updated.updated_at,
@@ -303,20 +341,29 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   },
 
   renameProject: async (projectId: string, newName: string) => {
+    if (get().currentProject?.id === projectId && !await get().flushPendingSave()) return false;
+    const project = get().currentProject?.id === projectId
+      ? get().currentProject : get().projects.find((item) => item.id === projectId);
+    if (!project) return false;
     try {
       const resp = await fetchWithSession(`/api/v1/projects/${projectId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: newName }),
+        body: JSON.stringify({ name: newName, expected_revision: project.revision }),
       });
+      if (resp.status === 409) {
+        set({ saveError: 'Project changed elsewhere. Refresh the project list before renaming.' });
+        await get().fetchProjects();
+        return false;
+      }
       if (!resp.ok) return false;
       const updated: Project = await resp.json();
 
       set((state) => ({
         currentProject: state.currentProject?.id === projectId
-          ? { ...state.currentProject, name: updated.name }
+          ? { ...state.currentProject, name: updated.name, revision: updated.revision }
           : state.currentProject,
-        projects: state.projects.map((p) => (p.id === projectId ? { ...p, name: updated.name } : p)),
+        projects: state.projects.map((p) => (p.id === projectId ? { ...p, name: updated.name, revision: updated.revision } : p)),
       }));
       return true;
     } catch {
@@ -325,27 +372,45 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   },
 
   deleteProject: async (projectId: string) => {
+    if (deletingId) return false;
+    if (get().currentProject?.id === projectId && !await get().flushPendingSave()) return false;
+    if (deletingId) return false;
+    deletingId = projectId;
     try {
       const resp = await fetchWithSession(`/api/v1/projects/${projectId}`, { method: 'DELETE' });
-      if (!resp.ok) return false;
+      if (!resp.ok) throw new Error(`Delete failed (HTTP ${resp.status})`);
 
-      const remaining = get().projects.filter((p) => p.id !== projectId);
-      set({ projects: remaining });
-
-      if (get().currentProject?.id === projectId) {
-        if (remaining.length > 0) {
-          await get().openProject(remaining[0].id);
-        } else {
-          await get().createProject('Untitled Project');
-        }
+      const projects = get().projects.filter((p) => p.id !== projectId);
+      if (get().currentProject?.id !== projectId) {
+        set({ projects });
+        return true;
       }
-      return true;
-    } catch {
+
+      // Detach before opening a replacement so no flush can target the deleted row.
+      if (autosaveTimer) clearTimeout(autosaveTimer);
+      autosaveTimer = null;
+      set({ projects, currentProject: null, isDirty: false, lastSavedAt: null,
+        saveError: null, autosaveStatus: 'saved' });
+      restoreWorkspace({});
+      if (typeof localStorage !== 'undefined') localStorage.removeItem(STORAGE_ACTIVE_PROJECT_KEY);
+
+      const opened = projects.length
+        ? await get().openProject(projects[0].id)
+        : await get().createProject('Untitled Project');
+      if (!opened) {
+        set({ autosaveStatus: 'error', saveError: 'Project deleted. Open another project or create a new one to resume.' });
+      }
+      return Boolean(opened);
+    } catch (error) {
+      set({ saveError: error instanceof Error ? error.message : 'Delete failed' });
       return false;
+    } finally {
+      deletingId = null;
     }
   },
 
   markDirty: () => {
+    if (get().saveConflict) return;
     // An older save response must not acknowledge edits made after its snapshot.
     if (get().isSaving) hasPendingChangesWhileSaving = true;
     // If not dirty, mark dirty and schedule debounced autosave

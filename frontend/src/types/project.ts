@@ -23,11 +23,13 @@ export interface ProjectCanvasData {
   nodes: Node<CanvasNodeData>[];
   edges: Edge[];
   viewport: ProjectViewport;
+  draft?: { prompt: string; negativePrompt: string };
   generationHistory?: GenerationHistoryItem[];
   metadata?: Record<string, unknown>;
 }
 
 export interface Project {
+  revision: number;
   id: string;
   name: string;
   version: number;

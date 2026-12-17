@@ -1,12 +1,14 @@
 """Tests for versioned durable project storage and missing asset recovery."""
 
+import asyncio
+
 import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
 from app.schemas.project import ProjectCreate, ProjectUpdate
 from app.storage.asset_store import asset_store
-from app.storage.project_store import project_store
+from app.storage.project_store import ProjectConflictError, project_store
 
 client = TestClient(app)
 
@@ -89,7 +91,7 @@ async def test_versioned_project_crud():
     updated_canvas = dict(canvas_payload)
     updated_canvas["viewport"] = {"x": 200, "y": 50, "zoom": 0.8}
     updated = await project_store.update_project(
-        proj.id, ProjectUpdate(name="Landscape Concept v2", canvas=updated_canvas)
+        proj.id, ProjectUpdate(expected_revision=proj.revision, name="Landscape Concept v2", canvas=updated_canvas)
     )
     assert updated is not None
     assert updated.name == "Landscape Concept v2"
@@ -135,3 +137,23 @@ async def test_missing_asset_detection():
     res_missing_content = client.get(f"/api/v1/assets/{asset.id}/content")
     assert res_missing_content.status_code == 404
     assert "missing on disk" in res_missing_content.json()["detail"].lower()
+
+
+@pytest.mark.asyncio
+async def test_only_one_editor_can_commit_a_revision() -> None:
+    project = await project_store.create_project(ProjectCreate())
+    results = await asyncio.gather(
+        *(project_store.update_project(
+            project.id, ProjectUpdate(expected_revision=1, canvas={"nodes": [node]})
+        ) for node in ("first", "second")),
+        return_exceptions=True,
+    )
+    assert sum(isinstance(r, ProjectConflictError) for r in results) == 1
+    saved = await project_store.get_project(project.id)
+    assert saved and saved.revision == 2 and saved.version == 1
+    for changes in ({"name": "stale"}, {"canvas": {"nodes": []}}):
+        with pytest.raises(ProjectConflictError):
+            await project_store.update_project(
+                project.id, ProjectUpdate(expected_revision=1, **changes)
+            )
+    assert await project_store.get_project(project.id) == saved
