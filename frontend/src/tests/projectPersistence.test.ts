@@ -62,7 +62,7 @@ describe('Project Persistence & Store Flow', () => {
   });
 
   it('initializes default project when no previous project exists in storage or backend', async () => {
-    const mockCreated: Project = {
+    const mockCreated: Project = { revision: 1,
       id: 'proj_new_1',
       name: 'Default Canvas',
       canvas: {
@@ -146,7 +146,7 @@ describe('Project Persistence & Store Flow', () => {
   });
 
   it('saves canvas updates with version increment and updates saved status', async () => {
-    const initialProject: Project = {
+    const initialProject: Project = { revision: 1,
       id: 'proj_save_test',
       name: 'Creative Project',
       canvas: {
@@ -192,7 +192,8 @@ describe('Project Persistence & Store Flow', () => {
     const success = await useProjectStore.getState().saveProject();
     expect(success).toBe(true);
     expect(savedPayload).toBeDefined();
-    expect(savedPayload.version).toBe(2);
+    expect(savedPayload.version).toBe(1);
+    expect(savedPayload.expected_revision).toBe(1);
     expect(savedPayload.canvas.viewport).toEqual({ x: 100, y: 200, zoom: 0.8 });
     expect(savedPayload.canvas.generationHistory.length).toBe(1);
     expect(useProjectStore.getState().autosaveStatus).toBe('saved');
@@ -200,7 +201,7 @@ describe('Project Persistence & Store Flow', () => {
   });
 
   it('debounces autosave and avoids saving if project id changed during debounce window', async () => {
-    const projectA: Project = {
+    const projectA: Project = { revision: 1,
       id: 'proj_a',
       name: 'Project A',
       canvas: { version: 1, nodes: [], edges: [], viewport: { x: 0, y: 0, zoom: 1 } },
@@ -239,7 +240,7 @@ describe('Project Persistence & Store Flow', () => {
   });
 
   it('flushes pending save before switching projects to prevent losing recent edits', async () => {
-    const projectA: Project = {
+    const projectA: Project = { revision: 1,
       id: 'proj_a',
       name: 'Project A',
       canvas: { version: 1, nodes: [], edges: [], viewport: { x: 0, y: 0, zoom: 1 } },
@@ -248,7 +249,7 @@ describe('Project Persistence & Store Flow', () => {
       updated_at: new Date().toISOString(),
     };
 
-    const projectB: Project = {
+    const projectB: Project = { revision: 1,
       id: 'proj_b',
       name: 'Project B',
       canvas: {
@@ -296,7 +297,7 @@ describe('Project Persistence & Store Flow', () => {
   });
 
   it('renames and deletes projects cleanly', async () => {
-    const project1: Project = {
+    const project1: Project = { revision: 1,
       id: 'proj_1',
       name: 'Old Name',
       canvas: { version: 1, nodes: [], edges: [], viewport: { x: 0, y: 0, zoom: 1 } },
@@ -305,7 +306,7 @@ describe('Project Persistence & Store Flow', () => {
       updated_at: new Date().toISOString(),
     };
 
-    const project2: Project = {
+    const project2: Project = { revision: 1,
       id: 'proj_2',
       name: 'Second Project',
       canvas: { version: 1, nodes: [], edges: [], viewport: { x: 0, y: 0, zoom: 1 } },
@@ -346,7 +347,7 @@ describe('Project Persistence & Store Flow', () => {
   });
 
   it('marks project dirty when canvas nodes or edges change and triggers autosave', () => {
-    const project1: Project = {
+    const project1: Project = { revision: 1,
       id: 'proj_dirty_test',
       name: 'Dirty Project',
       canvas: { version: 1, nodes: [], edges: [], viewport: { x: 0, y: 0, zoom: 1 } },

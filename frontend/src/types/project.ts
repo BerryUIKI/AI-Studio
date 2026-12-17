@@ -28,6 +28,7 @@ export interface ProjectCanvasData {
 }
 
 export interface Project {
+  revision: number;
   id: string;
   name: string;
   version: number;

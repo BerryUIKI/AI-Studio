@@ -10,7 +10,7 @@ import type { TitlebarProps } from '../components/titlebar/Titlebar';
 
 vi.mock('../components/titlebar/Titlebar', () => ({ Titlebar: (props: TitlebarProps) => <button onClick={props.onCloseRequested}>Close Berry</button> }));
 vi.mock('../components/canvas/FlowCanvas', () => ({ FlowCanvas: () => null }));
-const project: Project = { id: 'close-project', name: 'Keep my edits', version: 1,
+const project: Project = { revision: 1, id: 'close-project', name: 'Keep my edits', version: 1,
   created_at: '2026-10-19T00:00:00Z', updated_at: '2026-10-19T00:00:00Z',
   canvas: { version: 1, nodes: [], edges: [], viewport: { x: 0, y: 0, zoom: 1 } } };
 afterEach(() => { cleanup(); useProjectStore.setState(useProjectStore.getInitialState()); vi.restoreAllMocks(); vi.unstubAllGlobals(); });

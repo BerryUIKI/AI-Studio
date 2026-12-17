@@ -3,7 +3,7 @@ import { useCanvasStore } from '../stores/useCanvasStore';
 import { useProjectStore } from '../stores/useProjectStore';
 import type { Project, ProjectCanvasData } from '../types/project';
 
-const project: Project = {
+const project: Project = { revision: 1,
   id: 'race', name: 'Undo save race', version: 1,
   created_at: '2026-10-13T00:00:00Z', updated_at: '2026-10-13T00:00:00Z',
   canvas: { version: 1, nodes: [{ id: 'image', type: 'imageCard',
@@ -100,4 +100,30 @@ it.each(['open', 'create'])('retains the current canvas when its save fails befo
   expect(requests).toEqual(['PUT /api/v1/projects/race']);
   expect(useProjectStore.getState().currentProject?.id).toBe('race');
   expect(useCanvasStore.getState().nodes[0].id).toBe('image');
+});
+
+it('retains a conflicting canvas and recovers the latest local edits as a new project', async () => {
+  const methods: string[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
+    if (url === '/api/v1/auth/session') return Response.json({ session_token: 'test' });
+    methods.push(init.method!);
+    const body = JSON.parse(String(init.body));
+    if (init.method === 'PUT') {
+      expect(body.expected_revision).toBe(project.revision);
+      return new Response(null, { status: 409 });
+    }
+    expect(url).toBe('/api/v1/projects');
+    expect(body.expected_revision).toBeUndefined();
+    return Response.json({ ...project, ...body, id: 'copy' });
+  }));
+  const store = useProjectStore.getState;
+  store().markDirty();
+  expect(await store().flushPendingSave()).toBe(false);
+  expect(store()).toMatchObject({ isDirty: true, saveConflict: true });
+  useCanvasStore.getState().setViewport({ x: 20, y: 0, zoom: 1 });
+  expect(await store().openProject('other')).toBe(false);
+  expect(await store().saveProject(undefined, true)).toBe(true);
+  expect(store().currentProject?.canvas.viewport.x).toBe(20);
+  expect(store()).toMatchObject({ currentProject: { id: 'copy' }, saveConflict: false, isDirty: false });
+  expect(methods).toEqual(['PUT', 'POST']);
 });

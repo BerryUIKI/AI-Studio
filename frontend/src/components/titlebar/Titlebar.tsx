@@ -86,6 +86,7 @@ export const Titlebar: React.FC<TitlebarProps> = ({
   const [isMaximized, setIsMaximized] = useState(false);
 
   const currentProject = useProjectStore((s) => s.currentProject);
+  const saveConflict = useProjectStore((s) => s.saveConflict);
   const autosaveStatus = useProjectStore((s) => s.autosaveStatus);
   const saveProject = useProjectStore((s) => s.saveProject);
   const setIsManagerModalOpen = useProjectStore((s) => s.setIsManagerModalOpen);
@@ -226,7 +227,7 @@ export const Titlebar: React.FC<TitlebarProps> = ({
         </button>
 
         <button
-          onClick={() => saveProject()}
+          onClick={saveConflict ? (onOpenProjectManager ?? (() => setIsManagerModalOpen(true))) : () => saveProject()}
           disabled={autosaveStatus === 'saving'}
           title={
             autosaveStatus === 'saving'

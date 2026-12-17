@@ -17,6 +17,7 @@ export interface ProjectState {
   isSaving: boolean;
   isDirty: boolean;
   lastSavedAt: string | null;
+  saveConflict: boolean;
   saveError: string | null;
   autosaveStatus: 'saved' | 'saving' | 'dirty' | 'error';
   isManagerModalOpen: boolean;
@@ -26,7 +27,7 @@ export interface ProjectState {
   fetchProjects: () => Promise<Project[]>;
   createProject: (name?: string) => Promise<Project | null>;
   openProject: (projectId: string) => Promise<boolean>;
-  saveProject: (projectId?: string) => Promise<boolean>;
+  saveProject: (projectId?: string, asCopy?: boolean) => Promise<boolean>;
   renameProject: (projectId: string, newName: string) => Promise<boolean>;
   deleteProject: (projectId: string) => Promise<boolean>;
   markDirty: () => void;
@@ -41,6 +42,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   isSaving: false,
   isDirty: false,
   lastSavedAt: null,
+  saveConflict: false,
   saveError: null,
   autosaveStatus: 'saved',
   isManagerModalOpen: false,
@@ -217,7 +219,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     }
   },
 
-  saveProject: async (projectId?: string) => {
+  saveProject: async (projectId?: string, asCopy = false) => {
+    if (get().saveConflict && !asCopy) return false;
     const targetId = projectId || get().currentProject?.id;
     if (!targetId) return false;
 
@@ -243,37 +246,47 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 
     try {
       const canvasState = useCanvasStore.getState();
-      const nextVersion = (currentProj.version || 1) + 1;
+      const version = currentProj.version;
       const canvasPayload = {
-        version: nextVersion,
+        version,
         nodes: canvasState.nodes,
         edges: canvasState.edges,
         viewport: canvasState.viewport,
         generationHistory: canvasState.generationHistory,
       };
 
-      const resp = await fetchWithSession(`/api/v1/projects/${targetId}`, {
-        method: 'PUT',
+      const resp = await fetchWithSession(asCopy ? '/api/v1/projects' : `/api/v1/projects/${targetId}`, {
+        method: asCopy ? 'POST' : 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: currentProj.name,
-          version: nextVersion,
+          name: asCopy ? `${currentProj.name} (copy)` : currentProj.name,
+          expected_revision: asCopy ? undefined : currentProj.revision,
+          version,
           canvas: canvasPayload,
         }),
       });
 
+      if (resp.status === 409) {
+        set({ saveConflict: true, isDirty: true });
+        throw new Error('Another editor changed this project. Save a copy in Projects to keep your edits.');
+      }
       if (!resp.ok) throw new Error(`Save failed with HTTP ${resp.status}`);
       const updated: Project = await resp.json();
 
       // Only update local state if target project is still current
       if (get().currentProject?.id === targetId) {
+        if (asCopy && typeof localStorage !== 'undefined') {
+          localStorage.setItem(STORAGE_ACTIVE_PROJECT_KEY, updated.id);
+        }
         set((state) => ({
+          saveConflict: false,
           currentProject: {
             ...updated,
             // Keep current local nodes/edges if modifications were made while saving
             canvas: hasPendingChangesWhileSaving ? currentProj.canvas : updated.canvas,
           },
-          projects: state.projects.map((p) => (p.id === updated.id ? updated : p)),
+          projects: asCopy ? [updated, ...state.projects]
+            : state.projects.map((p) => (p.id === updated.id ? updated : p)),
           isDirty: hasPendingChangesWhileSaving,
           autosaveStatus: hasPendingChangesWhileSaving ? 'dirty' : 'saved',
           lastSavedAt: updated.updated_at,
@@ -303,20 +316,29 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   },
 
   renameProject: async (projectId: string, newName: string) => {
+    if (get().currentProject?.id === projectId && !await get().flushPendingSave()) return false;
+    const project = get().currentProject?.id === projectId
+      ? get().currentProject : get().projects.find((item) => item.id === projectId);
+    if (!project) return false;
     try {
       const resp = await fetchWithSession(`/api/v1/projects/${projectId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: newName }),
+        body: JSON.stringify({ name: newName, expected_revision: project.revision }),
       });
+      if (resp.status === 409) {
+        set({ saveError: 'Project changed elsewhere. Refresh the project list before renaming.' });
+        await get().fetchProjects();
+        return false;
+      }
       if (!resp.ok) return false;
       const updated: Project = await resp.json();
 
       set((state) => ({
         currentProject: state.currentProject?.id === projectId
-          ? { ...state.currentProject, name: updated.name }
+          ? { ...state.currentProject, name: updated.name, revision: updated.revision }
           : state.currentProject,
-        projects: state.projects.map((p) => (p.id === projectId ? { ...p, name: updated.name } : p)),
+        projects: state.projects.map((p) => (p.id === projectId ? { ...p, name: updated.name, revision: updated.revision } : p)),
       }));
       return true;
     } catch {
@@ -346,6 +368,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   },
 
   markDirty: () => {
+    if (get().saveConflict) return;
     // An older save response must not acknowledge edits made after its snapshot.
     if (get().isSaving) hasPendingChangesWhileSaving = true;
     // If not dirty, mark dirty and schedule debounced autosave

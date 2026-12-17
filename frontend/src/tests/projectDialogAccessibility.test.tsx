@@ -5,7 +5,7 @@ import { ProjectManagerModal } from '../components/project/ProjectManagerModal';
 import { useProjectStore } from '../stores/useProjectStore';
 import type { Project } from '../types/project';
 
-const project: Project = {
+const project: Project = { revision: 1,
   id: 'project', name: 'Acceptance canvas', version: 1,
   created_at: '2026-10-13T00:00:00Z', updated_at: '2026-10-13T00:00:00Z',
   canvas: { version: 1, nodes: [], edges: [], viewport: { x: 0, y: 0, zoom: 1 } },
