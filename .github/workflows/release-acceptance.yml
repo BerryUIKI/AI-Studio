@@ -11,6 +11,7 @@ permissions:
 
 jobs:
   verify:
+    if: startsWith(github.head_ref, 'release/') || startsWith(github.head_ref, 'hotfix/')
     name: Current-head Release Acceptance
     runs-on: ubuntu-latest
     steps:

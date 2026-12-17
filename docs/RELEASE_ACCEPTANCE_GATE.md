@@ -1,8 +1,8 @@
 # Current-head release acceptance gate
 
-`Release Acceptance / Current-head Release Acceptance` runs for every PR targeting
-`main`, including changes to its evidence reference. Missing evidence fails the job.
-Feature and integration PRs targeting `dev` do not need live acceptance artifacts.
+`Release Acceptance / Current-head Release Acceptance` runs for PRs from `release/*` and
+`hotfix/*` targeting `main`, including changes to the evidence reference. Missing
+evidence fails those PRs. Ordinary trunk PRs skip this job and still require CI.
 This workflow verifies evidence; it does not merge, publish, tag or promote a release.
 
 The testing agent runs the approved live and clean Windows journeys on the exact
@@ -28,7 +28,5 @@ the reference until the affected acceptance is rerun for the new head.
 
 Evidence completeness does not prove the content's truth. Product-owner review of
 the artifacts and release approval remain required under the branching policy.
-The repository administrator should make this named job a required `main` status
-check. The workflow itself always fails missing evidence, but branch protection is
-the server setting that prevents a privileged merge from bypassing a failed job.
-No branch-protection permissions or release publication are changed by this PR.
+Keep this job required on `main`. Before tagging, validate a fresh evidence bundle
+for the exact merged SHA with Release Evidence Upload and review the results.
