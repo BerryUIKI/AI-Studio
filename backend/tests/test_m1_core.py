@@ -207,7 +207,7 @@ async def test_project_crud_persistence():
         "edges": [],
         "viewport": {"x": 50, "y": 100, "zoom": 1.5},
     }
-    updated = await project_store.update_project(proj.id, ProjectUpdate(canvas=updated_canvas))
+    updated = await project_store.update_project(proj.id, ProjectUpdate(expected_revision=proj.revision, canvas=updated_canvas))
     assert updated is not None
     assert updated.canvas["viewport"]["zoom"] == 1.5
 

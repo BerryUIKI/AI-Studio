@@ -17,12 +17,14 @@ class ProjectCreate(BaseModel):
 
 
 class ProjectUpdate(BaseModel):
+    expected_revision: int = Field(ge=1, le=2**63 - 1)
     name: Optional[str] = None
     version: Optional[int] = None
     canvas: Optional[Dict[str, Any]] = None
 
 
 class Project(ProjectBase):
+    revision: int = 1
     id: str = Field(..., description="Unique project UUID")
     version: int = Field(default=1, description="Project schema version")
     canvas: Dict[str, Any] = Field(

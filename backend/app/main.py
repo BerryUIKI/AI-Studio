@@ -122,7 +122,7 @@ from app.storage.task_store import task_store
 from app.schemas.workflow import ExecutionPlan, WorkflowGraph
 from app.storage.asset_store import asset_store
 from app.storage.db import db_manager
-from app.storage.project_store import project_store
+from app.storage.project_store import ProjectConflictError, project_store
 
 # Register ComfyUI node runners
 NODE_RUNNERS["image.comfy.txt2img"] = run_comfy_txt2img_node
@@ -1187,7 +1187,10 @@ async def get_project(project_id: str) -> Project:
 
 @app.put("/api/v1/projects/{project_id}", response_model=Project)
 async def update_project(project_id: str, data: ProjectUpdate) -> Project:
-    proj = await project_store.update_project(project_id, data)
+    try:
+        proj = await project_store.update_project(project_id, data)
+    except ProjectConflictError as exc:
+        raise HTTPException(status_code=409, detail="Project changed in another editor") from exc
     if not proj:
         raise HTTPException(status_code=404, detail="Project not found")
     return proj

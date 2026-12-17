@@ -164,10 +164,12 @@ class DatabaseManager:
                 await conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} TEXT;")
         async with conn.execute("PRAGMA table_info(projects);") as cursor:
             cols = [row["name"] for row in await cursor.fetchall()]
+            if "revision" not in cols:
+                await conn.execute("ALTER TABLE projects ADD COLUMN revision INTEGER NOT NULL DEFAULT 1;")
             if "version" not in cols:
                 await conn.execute("ALTER TABLE projects ADD COLUMN version INTEGER DEFAULT 1;")
 
-        await conn.execute("PRAGMA user_version = 4;")
+        await conn.execute("PRAGMA user_version = 5;")
         await conn.commit()
 
 
