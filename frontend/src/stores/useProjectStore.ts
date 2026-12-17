@@ -6,6 +6,7 @@ import { fetchWithSession } from '../api/session';
 const STORAGE_ACTIVE_PROJECT_KEY = 'berry_last_active_project_id';
 const AUTOSAVE_DEBOUNCE_MS = 1500;
 
+let deletingId: string | null = null;
 let autosaveTimer: ReturnType<typeof setTimeout> | null = null;
 let hasPendingChangesWhileSaving = false;
 let saveCompletion: Promise<void> | null = null;
@@ -164,6 +165,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         projects: [newProj, ...state.projects.filter((p) => p.id !== newProj.id)],
         isDirty: false,
         autosaveStatus: 'saved',
+        saveError: null,
         lastSavedAt: newProj.updated_at,
       }));
 
@@ -202,6 +204,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         currentProject: proj,
         isDirty: false,
         autosaveStatus: 'saved',
+        saveError: null,
         lastSavedAt: proj.updated_at,
         isManagerModalOpen: false,
       });
@@ -222,7 +225,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   saveProject: async (projectId?: string, asCopy = false) => {
     if (get().saveConflict && !asCopy) return false;
     const targetId = projectId || get().currentProject?.id;
-    if (!targetId) return false;
+    if (!targetId || targetId === deletingId) return false;
 
     // Prevent autosave from overwriting if active project has already switched
     if (get().currentProject?.id !== targetId) {
@@ -347,23 +350,40 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   },
 
   deleteProject: async (projectId: string) => {
+    if (deletingId) return false;
+    if (get().currentProject?.id === projectId && !await get().flushPendingSave()) return false;
+    if (deletingId) return false;
+    deletingId = projectId;
     try {
       const resp = await fetchWithSession(`/api/v1/projects/${projectId}`, { method: 'DELETE' });
-      if (!resp.ok) return false;
+      if (!resp.ok) throw new Error(`Delete failed (HTTP ${resp.status})`);
 
-      const remaining = get().projects.filter((p) => p.id !== projectId);
-      set({ projects: remaining });
-
-      if (get().currentProject?.id === projectId) {
-        if (remaining.length > 0) {
-          await get().openProject(remaining[0].id);
-        } else {
-          await get().createProject('Untitled Project');
-        }
+      const projects = get().projects.filter((p) => p.id !== projectId);
+      if (get().currentProject?.id !== projectId) {
+        set({ projects });
+        return true;
       }
-      return true;
-    } catch {
+
+      // Detach before opening a replacement so no flush can target the deleted row.
+      if (autosaveTimer) clearTimeout(autosaveTimer);
+      autosaveTimer = null;
+      set({ projects, currentProject: null, isDirty: false, lastSavedAt: null,
+        saveError: null, autosaveStatus: 'saved' });
+      useCanvasStore.getState().loadCanvas({});
+      if (typeof localStorage !== 'undefined') localStorage.removeItem(STORAGE_ACTIVE_PROJECT_KEY);
+
+      const opened = projects.length
+        ? await get().openProject(projects[0].id)
+        : await get().createProject('Untitled Project');
+      if (!opened) {
+        set({ autosaveStatus: 'error', saveError: 'Project deleted. Open another project or create a new one to resume.' });
+      }
+      return Boolean(opened);
+    } catch (error) {
+      set({ saveError: error instanceof Error ? error.message : 'Delete failed' });
       return false;
+    } finally {
+      deletingId = null;
     }
   },
 

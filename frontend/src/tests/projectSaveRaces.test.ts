@@ -127,3 +127,42 @@ it('retains a conflicting canvas and recovers the latest local edits as a new pr
   expect(store()).toMatchObject({ currentProject: { id: 'copy' }, saveConflict: false, isDirty: false });
   expect(methods).toEqual(['PUT', 'POST']);
 });
+
+it.each([true, false])('drains pending writes before deletion and detaches even if fallback fails (open=%s)', async (ok) => {
+  const store = useProjectStore.getState;
+  useProjectStore.setState({ projects: [project, { ...project, id: 'b' }] });
+  const writes: string[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === '/api/v1/auth/session') return Response.json({ session_token: 'test' });
+    if (init?.method) writes.push(init.method);
+    if (init?.method === 'PUT') return Response.json({ ...project, revision: 2 });
+    if (init?.method === 'DELETE') return new Response(null, { status: 204 });
+    if (url.endsWith('/b')) return ok ? Response.json({ ...project, id: 'b' }) : new Response(null, { status: 500 });
+    return Response.json([]);
+  }));
+  store().markDirty();
+  const saving = store().saveProject();
+  store().markDirty();
+  expect(await store().deleteProject(project.id)).toBe(ok);
+  await saving;
+  await vi.advanceTimersByTimeAsync(3000);
+  expect(writes).toEqual(['PUT', 'PUT', 'DELETE']);
+  expect(store().currentProject?.id).toBe(ok ? 'b' : undefined);
+  if (!ok) {
+    expect(store().saveError).toMatch(/Open another/);
+    expect(useCanvasStore.getState().nodes).toEqual([]);
+  }
+});
+
+it('creates a replacement after deleting the only dirty project', async () => {
+  const requests: string[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
+    if (url === '/api/v1/auth/session') return Response.json({ session_token: 'test' });
+    requests.push(init.method!);
+    return Response.json(init.method === 'POST' ? { ...project, id: 'replacement' } : project);
+  }));
+  useProjectStore.getState().markDirty();
+  expect(await useProjectStore.getState().deleteProject(project.id)).toBe(true);
+  expect(requests).toEqual(['PUT', 'DELETE', 'POST']);
+  expect(useProjectStore.getState().currentProject?.id).toBe('replacement');
+});
