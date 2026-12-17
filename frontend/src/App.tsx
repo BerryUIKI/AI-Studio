@@ -75,6 +75,7 @@ export default function App() {
   })));
   const setActiveView = useNavigationStore((state) => state.setActiveView);
   const openModelAccess = () => setActiveView('settings');
+  const projectId = useProjectStore((state) => state.currentProject?.id);
   const { initProject, flushPendingSave } = useProjectStore(useShallow((state) => ({
     initProject: state.initProject, flushPendingSave: state.flushPendingSave,
   })));
@@ -479,9 +480,9 @@ export default function App() {
       </div>}
       {removalTarget && <EngineRemovalDialog key={removalTarget.id} instance={instances.find((instance) => instance.id === removalTarget.id) ?? removalTarget}
         onClose={() => setRemovalTarget(null)} onCompleted={() => { void fetchInstances(); refreshStatus(); }} />}
-      <InpaintModal />
-      <UpscaleModal />
-      <VideoModal />
+      <InpaintModal key={`inpaint-${projectId}`} />
+      <UpscaleModal key={`upscale-${projectId}`} />
+      <VideoModal key={`video-${projectId}`} />
       <EnvironmentManagerModal isOpen={showManagerModal} initialTab={managerInitialTab}
         onClose={() => { setShowManagerModal(false); setManagerInitialTab('overview'); }} />
       <ProjectManagerModal isOpen={showProjectModal} onClose={() => setShowProjectModal(false)} />

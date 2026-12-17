@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { Project } from '../types/project';
+import { useCreativeStore } from './useCreativeStore';
+import { Project, ProjectCanvasData } from '../types/project';
 import { useCanvasStore } from './useCanvasStore';
 import { fetchWithSession } from '../api/session';
 
@@ -10,6 +11,21 @@ let deletingId: string | null = null;
 let autosaveTimer: ReturnType<typeof setTimeout> | null = null;
 let hasPendingChangesWhileSaving = false;
 let saveCompletion: Promise<void> | null = null;
+
+function restoreWorkspace(canvas: Partial<ProjectCanvasData>) {
+  const defaults = useCreativeStore.getInitialState();
+  useCreativeStore.setState({
+    prompt: canvas.draft?.prompt ?? defaults.prompt,
+    negativePrompt: canvas.draft?.negativePrompt ?? defaults.negativePrompt,
+    referenceImage: null,
+    inpaintModalOpen: false,
+    upscaleModalOpen: false,
+    videoModalOpen: false,
+    generationNotice: null,
+    error: null,
+  });
+  useCanvasStore.getState().loadCanvas(canvas);
+}
 
 export interface ProjectState {
   currentProject: Project | null;
@@ -113,7 +129,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         });
 
         // Restore canvas layout, viewport, asset references, and generation history
-        useCanvasStore.getState().loadCanvas(projectToLoad.canvas);
+        restoreWorkspace(projectToLoad.canvas);
         await get().fetchProjects();
         return projectToLoad;
       }
@@ -170,7 +186,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       }));
 
       // Reset canvas for the new project
-      useCanvasStore.getState().loadCanvas(newProj.canvas);
+      restoreWorkspace(newProj.canvas);
       return newProj;
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Create project failed';
@@ -210,7 +226,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       });
 
       // Restore complete canvas state
-      useCanvasStore.getState().loadCanvas(proj.canvas);
+      restoreWorkspace(proj.canvas);
       await get().fetchProjects();
       return true;
     } catch (err) {
@@ -249,9 +265,11 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 
     try {
       const canvasState = useCanvasStore.getState();
+      const { prompt, negativePrompt } = useCreativeStore.getState();
       const version = currentProj.version;
       const canvasPayload = {
         version,
+        draft: { prompt, negativePrompt },
         nodes: canvasState.nodes,
         edges: canvasState.edges,
         viewport: canvasState.viewport,
@@ -278,6 +296,10 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 
       // Only update local state if target project is still current
       if (get().currentProject?.id === targetId) {
+        if (asCopy) {
+          useCreativeStore.getState().closeModals();
+          useCreativeStore.getState().setReferenceImage(null);
+        }
         if (asCopy && typeof localStorage !== 'undefined') {
           localStorage.setItem(STORAGE_ACTIVE_PROJECT_KEY, updated.id);
         }
@@ -369,7 +391,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       autosaveTimer = null;
       set({ projects, currentProject: null, isDirty: false, lastSavedAt: null,
         saveError: null, autosaveStatus: 'saved' });
-      useCanvasStore.getState().loadCanvas({});
+      restoreWorkspace({});
       if (typeof localStorage !== 'undefined') localStorage.removeItem(STORAGE_ACTIVE_PROJECT_KEY);
 
       const opened = projects.length

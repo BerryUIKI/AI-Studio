@@ -85,8 +85,14 @@ export const useCreativeStore = create<CreativeState>((set, get) => ({
   generationProgress: 0,
   error: null,
 
-  setPrompt: (prompt) => set({ prompt }),
-  setNegativePrompt: (negativePrompt) => set({ negativePrompt }),
+  setPrompt: (prompt) => {
+    set({ prompt });
+    if (useProjectStore.getState().currentProject) useProjectStore.getState().markDirty();
+  },
+  setNegativePrompt: (negativePrompt) => {
+    set({ negativePrompt });
+    if (useProjectStore.getState().currentProject) useProjectStore.getState().markDirty();
+  },
   setAspectRatio: (aspectRatio) => set({ aspectRatio }),
   setSteps: (steps) => set({ steps }),
   setCfgScale: (cfgScale) => set({ cfgScale }),

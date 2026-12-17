@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { useCreativeStore } from '../stores/useCreativeStore';
 import { useCanvasStore } from '../stores/useCanvasStore';
 import { useProjectStore } from '../stores/useProjectStore';
 import type { Project, ProjectCanvasData } from '../types/project';
@@ -165,4 +166,37 @@ it('creates a replacement after deleting the only dirty project', async () => {
   expect(await useProjectStore.getState().deleteProject(project.id)).toBe(true);
   expect(requests).toEqual(['PUT', 'DELETE', 'POST']);
   expect(useProjectStore.getState().currentProject?.id).toBe('replacement');
+});
+
+it('restores project drafts without carrying editing sources into another submission', async () => {
+  const projects = useProjectStore.getState;
+  const creative = useCreativeStore.getState;
+  const records = new Map([['race', project], ['b', { ...project, id: 'b' }]]);
+  let submission: Record<string, unknown> | undefined;
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === '/api/v1/auth/session') return Response.json({ session_token: 'test' });
+    if (url.endsWith('/submit')) {
+      submission = JSON.parse(String(init?.body));
+      return new Response(null, { status: 400 });
+    }
+    if (url.endsWith('/projects')) return Response.json([...records.values()]);
+    const id = url.split('/').pop()!;
+    if (init?.method === 'PUT') records.set(id, { ...records.get(id), ...JSON.parse(String(init.body)), revision: 2 });
+    return Response.json(records.get(id));
+  }));
+  creative().setPrompt('Draft A');
+  creative().setNegativePrompt('Exclude A');
+  creative().openInpaint({ assetId: 'a-image', imageUrl: 'a.png', width: 10, height: 10 });
+  expect(projects().isDirty).toBe(true);
+  expect(await projects().openProject('b')).toBe(true);
+  expect(creative()).toMatchObject({ referenceImage: null, inpaintModalOpen: false });
+  expect(creative().prompt).toBe(useCreativeStore.getInitialState().prompt);
+  creative().setPrompt('Draft B');
+  await creative().executeCreativeAction();
+  expect(submission).toMatchObject({ project_id: 'b', action: 'txt2img', prompt: 'Draft B' });
+  expect(submission).not.toHaveProperty('input_image_id');
+  creative().openImg2Video({ assetId: 'b-image', imageUrl: 'b.png', width: 10, height: 10 });
+  expect(await projects().openProject('race')).toBe(true);
+  expect(creative()).toMatchObject({ prompt: 'Draft A', negativePrompt: 'Exclude A', referenceImage: null, videoModalOpen: false });
+  expect(projects().isDirty).toBe(false);
 });

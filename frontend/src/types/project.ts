@@ -23,6 +23,7 @@ export interface ProjectCanvasData {
   nodes: Node<CanvasNodeData>[];
   edges: Edge[];
   viewport: ProjectViewport;
+  draft?: { prompt: string; negativePrompt: string };
   generationHistory?: GenerationHistoryItem[];
   metadata?: Record<string, unknown>;
 }
