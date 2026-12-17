@@ -56,7 +56,7 @@ AI-Studio/
 │   └── tests/                    # Pytest test suites
 ├── docs/                         # In-depth architectural specifications & RFCs
 ├── AGENTS.md                     # This file
-├── BRANCHING_STRATEGY.md         # Git branch rules (main=release, dev=integration)
+├── BRANCHING_STRATEGY.md         # Git branch rules (main is the trunk)
 ├── CONTRIBUTING.md               # Human contributor guide
 └── README.md                     # Project overview and quick start
 ```
@@ -132,7 +132,7 @@ async def execute_flux_node(inputs: dict, params: dict, context: ExecutionContex
 
 ## 5. Git & Branching Rules for Agents
 
-- **GitFlow**: Follow `BRANCHING_STRATEGY.md`. Feature, ordinary bug-fix, and documentation branches start from and target `dev`; release branches start from `dev` and target `main`, then synchronize back to `dev`; hotfix branches start from `main` and target `main`, then synchronize back to `dev`. Never commit directly to `main` or `dev`.
+- **Trunk-based development**: Follow `BRANCHING_STRATEGY.md`. Start short-lived branches from updated `main` and target `main` through reviewed PRs. Never commit directly to `main`. Delete merged branches.
 - **Commit Messages**: Follow Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`).
 - **Clean Commits**: Keep changes atomic. Do not bundle formatting refactors with behavioral feature additions.
 - **Commit Frequency and Size**: Please commit frequently; large commits are prohibited. Commit each small, coherent, verified increment before moving to the next increment. Keep related implementation and tests together; never accumulate an entire task or milestone into one large commit.

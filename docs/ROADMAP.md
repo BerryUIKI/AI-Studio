@@ -9,7 +9,7 @@ M0–M6 have been reported implemented on `feature/berry-product-alignment`. The
 - Reproduce available tests/builds; record actual results and missing checks.
 - Select reference engine versions, workflows, models and BYOK providers using official documentation.
 - Document capability coverage for four image actions, packaging approach and platform boundaries.
-- Break implementation into focused tasks/PRs targeting dev.
+- Break implementation into focused tasks/PRs targeting `main`.
 
 Exit: traceable implementation plan, current baseline, and documented reference integration matrix. Missing external access is explicit.
 
