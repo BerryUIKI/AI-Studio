@@ -39,7 +39,7 @@ Do not implement video, Agents, unspecified CLI features, non-NVIDIA inference, 
 
 This handoff was prepared on feature/berry-product-alignment, based on origin/dev. Product naming/documentation edits are currently uncommitted. Inspect git status and diffs before changing branches or committing; preserve and incorporate these edits. Do not reset the worktree or overwrite user changes. For a fresh checkout, ensure the entire documentation/naming patch is present first.
 
-At review time, main contained only initial documentation while dev contained the prototype. Inspect current refs rather than assuming this remains true. Branch from dev according to repository rules and target dev for PRs. Never commit directly to main. Do not merge or publish a release unless separately requested.
+At review time, main contained only initial documentation while dev contained the prototype. Inspect current refs rather than assuming this remains true. Start short-lived branches from main and target main for PRs. Never commit directly to main. Do not merge or publish a release unless separately requested.
 
 All project documentation, code comments, issues, PRs, commit messages and release notes must be English. User discussion may be Chinese.
 

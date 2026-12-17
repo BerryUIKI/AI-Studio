@@ -155,7 +155,7 @@ integration branch, not release evidence.
 
 ## Contributing
 
-Branch from `dev` and target `dev`. Never commit directly to `main` or `dev`.
+Start a short-lived branch from `main` and open a PR to `main`. Never commit directly to `main`.
 English for all project-facing text, Conventional Commits for messages, and
 small focused commits.
 

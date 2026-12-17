@@ -14,11 +14,7 @@ All contributors and participants are expected to adhere to our [Code of Conduct
 
 ## Branching & Release Model
 
-We follow [GitFlow](BRANCHING_STRATEGY.md):
-- **`main`**: Protected, tagged release history. Direct commits are forbidden.
-- **`dev`**: Protected integration branch. Feature, ordinary bug-fix, and documentation pull requests target `dev`.
-- **`release/vX.Y.Z`**: Created from `dev` and merged into `main`, then synchronized back to `dev`.
-- **`hotfix/vX.Y.Z`**: Created from `main` and merged into `main`, then synchronized back to `dev`.
+Use short-lived branches from `main` and open reviewed PRs to `main`. Delete merged branches. Reserve `release/` and `hotfix/` for release preparation and urgent patches requiring live acceptance. Publish verified versions from tags on `main`.
 
 Before opening a PR, please read our complete [Branching Strategy Specification](BRANCHING_STRATEGY.md).
 
@@ -38,7 +34,7 @@ Before opening a PR, please read our complete [Branching Strategy Specification]
 ```bash
 git clone https://github.com/BerryUIKI/AI-Studio.git
 cd AI-Studio
-git checkout dev
+git checkout main
 ```
 
 ### 2. Setup the Frontend
@@ -73,10 +69,10 @@ The backend API and WebSocket server will be available at `http://localhost:8000
 Use English for all project documentation, PR titles and descriptions, commit messages, issues, release notes, code comments, and other project-facing written artifacts.
 
 1. **Check Issues**: Check existing GitHub Issues or start a discussion before making substantial architectural changes.
-2. **Branch from `dev`**:
+2. **Branch from `main`**:
    ```bash
-   git checkout dev
-   git pull origin dev
+   git checkout main
+   git pull origin main
    git checkout -b feature/my-awesome-feature
    ```
 3. **Make Atomic Changes**:
@@ -91,7 +87,7 @@ Use English for all project documentation, PR titles and descriptions, commit me
    - Frontend: `pnpm typecheck && pnpm lint`
    - Backend: `pytest` and `ruff check .`
 6. **Open a Pull Request**:
-   - Base branch: **`dev`** for features, ordinary fixes, and documentation; follow the release and hotfix routes in the branching policy for those branch types.
+   - Base branch: **`main`**.
    - Fill out the PR template completely.
    - Link related issue numbers (e.g., `Fixes #42`).
 
@@ -111,7 +107,7 @@ When contributing new nodes or canvas components, please keep our core tenets in
 ## Pull Request Checklist
 
 Before submitting your PR, ensure:
-- [ ] PR targets the branch required by its GitFlow branch type.
+- [ ] PR targets `main`.
 - [ ] All new and existing tests pass.
 - [ ] Code adheres to TypeScript and Python formatting guidelines.
 - [ ] User-facing features include updated documentation or tooltips.
