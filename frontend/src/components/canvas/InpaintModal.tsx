@@ -3,6 +3,7 @@ import { errorMessage as getErrorMessage } from '../../utils/errors';
 import { fetchWithSession } from '../../api/session';
 import { Dialog } from '../ui/Dialog';
 import { useEffect, useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import {
   Eraser,
   FlipHorizontal,
@@ -21,7 +22,11 @@ export const InpaintModal = () => {
   const ui = useUiText();
   const { ready } = useCreationReadiness('inpaint');
   const { inpaintModalOpen, referenceImage, closeModals, executeCreativeAction, isGenerating } =
-    useCreativeStore();
+    useCreativeStore(useShallow((state) => ({
+      inpaintModalOpen: state.inpaintModalOpen, referenceImage: state.referenceImage,
+      closeModals: state.closeModals, executeCreativeAction: state.executeCreativeAction,
+      isGenerating: state.isGenerating,
+    })));
   const [inpaintPrompt, setInpaintPrompt] = useState('');
   const [brushSize, setBrushSize] = useState(32);
   const [tool, setTool] = useState<'brush' | 'eraser'>('brush');

@@ -25,7 +25,7 @@ export const DeploymentDrawer: React.FC<DeploymentDrawerProps> = ({
   const [error, setError] = useState<string | null>(null);
   const logEndRef = useRef<HTMLDivElement | null>(null);
 
-  const { fetchInstances } = useEngineStore();
+  const fetchInstances = useEngineStore((state) => state.fetchInstances);
 
   useEffect(() => {
     if (!isOpen) return;

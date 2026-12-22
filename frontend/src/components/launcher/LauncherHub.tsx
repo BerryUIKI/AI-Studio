@@ -1,4 +1,5 @@
 import { useUiText } from '../../i18n/useUiText';
+import { useShallow } from 'zustand/react/shallow';
 import React, { useEffect } from 'react';
 import {
   Plus,
@@ -50,7 +51,11 @@ export const LauncherHub: React.FC<LauncherHubProps> = ({
     fetchInstances,
     startEngine,
     stopEngine,
-  } = useEngineStore();
+  } = useEngineStore(useShallow((state) => ({
+    instances: state.instances, isLoading: state.isLoading, searchQuery: state.searchQuery,
+    setSearchQuery: state.setSearchQuery, fetchInstances: state.fetchInstances,
+    startEngine: state.startEngine, stopEngine: state.stopEngine,
+  })));
 
   const { getEffectiveLanguage } = useSettingsStore();
   const lang = getEffectiveLanguage();

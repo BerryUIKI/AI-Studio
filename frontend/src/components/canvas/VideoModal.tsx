@@ -2,6 +2,7 @@ import { formatNumber } from '../../i18n/format';
 import { useUiText } from '../../i18n/useUiText';
 import { Dialog } from '../ui/Dialog';
 import { useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { Clapperboard, Loader2, Video, X } from 'lucide-react';
 import { useCreativeStore } from '../../stores/useCreativeStore';
 
@@ -21,7 +22,14 @@ export const VideoModal = () => {
     setMotionBucketId,
     engineId,
     setEngineId,
-  } = useCreativeStore();
+  } = useCreativeStore(useShallow((state) => ({
+    videoModalOpen: state.videoModalOpen, referenceImage: state.referenceImage,
+    closeModals: state.closeModals, executeCreativeAction: state.executeCreativeAction,
+    isGenerating: state.isGenerating, fps: state.fps, setFps: state.setFps,
+    numFrames: state.numFrames, setNumFrames: state.setNumFrames,
+    motionBucketId: state.motionBucketId, setMotionBucketId: state.setMotionBucketId,
+    engineId: state.engineId, setEngineId: state.setEngineId,
+  })));
 
   const [prompt, setPrompt] = useState<string>(
     'Smooth camera pan, vivid natural motion, cinematic lighting'
