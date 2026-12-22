@@ -57,7 +57,7 @@ export const LauncherHub: React.FC<LauncherHubProps> = ({
     startEngine: state.startEngine, stopEngine: state.stopEngine,
   })));
 
-  const { getEffectiveLanguage } = useSettingsStore();
+  const getEffectiveLanguage = useSettingsStore((state) => state.getEffectiveLanguage);
   const lang = getEffectiveLanguage();
 
   useEffect(() => {
