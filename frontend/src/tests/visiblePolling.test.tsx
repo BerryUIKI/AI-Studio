@@ -77,3 +77,35 @@ it('exposes engine loading state without whole-store updates re-rendering unrela
   act(() => { useEngineStore.setState({ searchQuery: 'unrelated' }); });
   expect(renders).toBe(1);
 });
+
+it('download polling skips in-flight overlap and pauses while hidden', async () => {
+  const { useDownloadStore } = await import('../stores/useDownloadStore');
+  let release!: () => void;
+  const activeTask = { task_id: 't1', model_id: 'm', model_name: 'M', target_engine: 'comfyui', target_path: '/m', status: 'downloading', total_bytes: 10, downloaded_bytes: 5, progress_pct: 50, speed_bps: 1 };
+  const fetchMock = vi.fn(() => new Promise<{ ok: boolean; status: number; json: () => Promise<{ tasks: unknown[] }> }>((resolve) => { release = () => resolve({ ok: true, status: 200, json: async () => ({ tasks: [activeTask] }) }); }));
+  vi.stubGlobal('fetch', fetchMock);
+  useDownloadStore.setState({ tasks: [], isPolling: false, pollTimer: null, revision: 0 });
+  useDownloadStore.getState().startPolling();
+  await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  await act(async () => { release(); await Promise.resolve(); });
+  await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+  await act(async () => { release(); await Promise.resolve(); });
+  await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+
+  Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+  document.dispatchEvent(new Event('visibilitychange'));
+  await act(async () => { await vi.advanceTimersByTimeAsync(6000); });
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+
+  Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+  document.dispatchEvent(new Event('visibilitychange'));
+  await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+  await act(async () => { release(); await Promise.resolve(); });
+  useDownloadStore.getState().stopPolling();
+  vi.unstubAllGlobals();
+});
