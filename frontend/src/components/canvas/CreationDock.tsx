@@ -263,38 +263,44 @@ export const CreationDock = ({ onCloudSetup = () => undefined, onLocalSetup = ()
             {/* CFG Scale Slider */}
             <div className="flex flex-col gap-1 bg-slate-950/40 p-2 rounded-xl border border-slate-800/80">
               <div className="flex justify-between items-center text-[11px]">
-                <span className="text-slate-300 font-medium">{ui("ui_cfg_scale_prompt_guidance")}</span>
-                <span className="font-mono text-indigo-400">{cfgScale}</span>
+                <label htmlFor="creation-cfg-scale" className="text-slate-300 font-medium">{ui("ui_cfg_scale_prompt_guidance")}</label>
+                <span id="creation-cfg-scale-value" aria-hidden="true" className="font-mono text-indigo-400">{cfgScale}</span>
               </div>
               <input
+                id="creation-cfg-scale"
                 type="range"
                 min="1"
                 max="20"
                 step="0.5"
                 value={cfgScale}
+                aria-valuetext={String(cfgScale)}
+                aria-describedby="creation-cfg-scale-help"
                 onChange={(e) => setCfgScale(parseFloat(e.target.value))}
                 className="w-full accent-indigo-500 cursor-pointer"
               />
-              <span className="text-[10px] text-slate-500">
+              <span id="creation-cfg-scale-help" className="text-[10px] text-slate-500">
                 {ui("ui_higher_strictly_adheres_to_prompt_lower_more_creative")}</span>
             </div>
 
             {/* Inference Steps Slider */}
             <div className="flex flex-col gap-1 bg-slate-950/40 p-2 rounded-xl border border-slate-800/80">
               <div className="flex justify-between items-center text-[11px]">
-                <span className="text-slate-300 font-medium">{ui("ui_sampling_steps")}</span>
-                <span className="font-mono text-indigo-400">{steps}</span>
+                <label htmlFor="creation-steps" className="text-slate-300 font-medium">{ui("ui_sampling_steps")}</label>
+                <span id="creation-steps-value" aria-hidden="true" className="font-mono text-indigo-400">{steps}</span>
               </div>
               <input
+                id="creation-steps"
                 type="range"
                 min="10"
                 max="50"
                 step="1"
                 value={steps}
+                aria-valuetext={String(steps)}
+                aria-describedby="creation-steps-help"
                 onChange={(e) => setSteps(parseInt(e.target.value, 10))}
                 className="w-full accent-indigo-500 cursor-pointer"
               />
-              <span className="text-[10px] text-slate-500">
+              <span id="creation-steps-help" className="text-[10px] text-slate-500">
                 {ui("ui_standard_20_steps_higher_increases_quality_but_requires")}</span>
             </div>
 
@@ -302,19 +308,22 @@ export const CreationDock = ({ onCloudSetup = () => undefined, onLocalSetup = ()
             {referenceImage && (
               <div className="flex flex-col gap-1 bg-slate-950/40 p-2 rounded-xl border border-slate-800/80">
                 <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-slate-300 font-medium">{ui("ui_denoising_strength")}</span>
-                  <span className="font-mono text-indigo-400">{denoise}</span>
+                  <label htmlFor="creation-denoise" className="text-slate-300 font-medium">{ui("ui_denoising_strength")}</label>
+                  <span id="creation-denoise-value" aria-hidden="true" className="font-mono text-indigo-400">{denoise}</span>
                 </div>
                 <input
+                  id="creation-denoise"
                   type="range"
                   min="0.1"
                   max="1.0"
                   step="0.05"
                   value={denoise}
+                  aria-valuetext={String(denoise)}
+                  aria-describedby="creation-denoise-help"
                   onChange={(e) => setDenoise(parseFloat(e.target.value))}
                   className="w-full accent-indigo-500 cursor-pointer"
                 />
-                <span className="text-[10px] text-slate-500">
+                <span id="creation-denoise-help" className="text-[10px] text-slate-500">
                   {ui("ui_0_3_subtle_touch_up_0_75_major")}</span>
               </div>
             )}
