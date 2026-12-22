@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { useCreativeStore } from './useCreativeStore';
 import { Project, ProjectCanvasData } from '../types/project';
-import { useCanvasStore } from './useCanvasStore';
+import { persistentCanvasNodes, useCanvasStore } from './useCanvasStore';
 import { fetchWithSession } from '../api/session';
 
 const STORAGE_ACTIVE_PROJECT_KEY = 'berry_last_active_project_id';
@@ -291,11 +291,13 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       const canvasState = useCanvasStore.getState();
       const { prompt, negativePrompt } = useCreativeStore.getState();
       const version = currentProj.version;
+      const nodes = persistentCanvasNodes(canvasState.nodes);
+      const nodeIds = new Set(nodes.map((node) => node.id));
       const canvasPayload = {
         version,
         draft: { prompt, negativePrompt },
-        nodes: canvasState.nodes,
-        edges: canvasState.edges,
+        nodes,
+        edges: canvasState.edges.filter((edge) => nodeIds.has(edge.source) && nodeIds.has(edge.target)),
         viewport: canvasState.viewport,
         generationHistory: canvasState.generationHistory,
       };

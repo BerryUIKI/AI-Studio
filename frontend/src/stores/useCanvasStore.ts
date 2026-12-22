@@ -35,10 +35,19 @@ interface CanvasSnapshot {
   selectedNodeId: string | null;
 }
 
+function durableNodes(nodes: Node<CanvasNodeData>[]): Node<CanvasNodeData>[] {
+  // Pending cards are transient; history, undo and saves must never persist an abandoned spinner.
+  return nodes.filter((node) => !isImageCardNode(node) || !node.data.isGenerating);
+}
+
 function snapshotCanvas(state: CanvasState): CanvasSnapshot {
-  // Pending cards are transient; undo must never restore an abandoned spinner.
-  const nodes = state.nodes.filter((node) => !isImageCardNode(node) || !node.data.isGenerating);
+  const nodes = durableNodes(state.nodes);
   return structuredClone({ nodes, edges: state.edges, selectedNodeId: nodes.some((node) => node.id === state.selectedNodeId) ? state.selectedNodeId : null });
+}
+
+/** Nodes safe to persist: transient generation placeholders are excluded. */
+export function persistentCanvasNodes(nodes: Node<CanvasNodeData>[]): Node<CanvasNodeData>[] {
+  return structuredClone(durableNodes(nodes));
 }
 
 interface CanvasState {
@@ -121,8 +130,10 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
   },
 
   loadCanvas: (data: Partial<ProjectCanvasData>) => {
+    // Older saves could contain a generating placeholder; it is not a live task after reload.
+    const loaded = data.nodes ? structuredClone(data.nodes) : [];
     set({
-      nodes: data.nodes ? structuredClone(data.nodes) : [],
+      nodes: loaded.filter((node) => !isImageCardNode(node) || !node.data.isGenerating),
       edges: data.edges ? structuredClone(data.edges) : [],
       viewport: data.viewport ? structuredClone(data.viewport) : { x: 0, y: 0, zoom: 1 },
       generationHistory: data.generationHistory ? structuredClone(data.generationHistory) : [],
