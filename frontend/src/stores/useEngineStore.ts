@@ -1,6 +1,7 @@
 import { errorMessage as getErrorMessage } from '../utils/errors';
 import { create } from 'zustand';
 import { fetchWithSession } from '../api/session';
+import { appVersionLabel } from '../utils/appVersion';
 
 export interface EngineInstance {
   id: string;
@@ -61,7 +62,7 @@ export const defaultBuiltinInstances: EngineInstance[] = [
     id: 'builtin-canvas',
     type: 'canvas',
     name: 'Infinite Canvas',
-    version: 'Built-in · v0.1.0',
+    version: `Built-in · ${appVersionLabel()}`,
     is_managed: true,
     is_builtin: true,
     install_path: null,

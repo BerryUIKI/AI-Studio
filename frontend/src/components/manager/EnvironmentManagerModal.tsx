@@ -1,4 +1,5 @@
 import { useUiText } from '../../i18n/useUiText';
+import { APP_VERSION } from '../../utils/appVersion';
 import { fetchWithSession } from '../../api/session';
 import { Dialog } from '../ui/Dialog';
 import React, { useState, useEffect } from 'react';
@@ -602,7 +603,7 @@ export const EnvironmentManagerModal: React.FC<EnvironmentManagerModalProps> = (
                 <p className="text-xs text-slate-400">
                   {ui("ui_berry_application_updates_are_maintained_separately_from_inference")}</p>
                 <div className="flex items-center gap-3 pt-2">
-                  <span className="text-xs text-slate-300">{ui("ui_current_version")}<strong className="text-white">{ui("ui_v0_1_0")}</strong></span>
+                  <span className="text-xs text-slate-300">{ui("ui_current_version")}<strong className="text-white">{ui("ui_version_label", { version: APP_VERSION })}</strong></span>
                   <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-xs font-medium">{ui("ui_up_to_date")}</span>
                 </div>
               </div>
