@@ -94,6 +94,38 @@ describe('Project Persistence & Store Flow', () => {
     expect(localStorage.getItem('berry_last_active_project_id')).toBe('proj_new_1');
   });
 
+  it('coalesces concurrent initializations into a single default project', async () => {
+    let created = 0;
+    const createdProject: Project = { revision: 1,
+      id: 'proj_single',
+      name: 'Untitled Project',
+      canvas: { version: 1, nodes: [], edges: [], viewport: { x: 0, y: 0, zoom: 1 }, generationHistory: [] },
+      version: 1,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+
+    globalThis.fetch = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === '/api/v1/projects' && (!init || init.method === 'GET')) {
+        return { ok: true, json: async () => (created > 0 ? [createdProject] : []) };
+      }
+      if (url === '/api/v1/projects' && init?.method === 'POST') {
+        created += 1;
+        return { ok: true, json: async () => createdProject };
+      }
+      return { ok: false, status: 404 };
+    });
+
+    const [first, second] = await Promise.all([
+      useProjectStore.getState().initProject(),
+      useProjectStore.getState().initProject(),
+    ]);
+    expect(created).toBe(1);
+    expect(first?.id).toBe('proj_single');
+    expect(second?.id).toBe('proj_single');
+    expect(useProjectStore.getState().projects).toHaveLength(1);
+  });
+
   it('restores canvas nodes, edges, viewport, and generation history on loadCanvas', () => {
     const canvasData: ProjectCanvasData = {
       version: 1,

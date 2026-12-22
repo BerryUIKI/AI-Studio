@@ -11,6 +11,8 @@ let deletingId: string | null = null;
 let autosaveTimer: ReturnType<typeof setTimeout> | null = null;
 let hasPendingChangesWhileSaving = false;
 let saveCompletion: Promise<void> | null = null;
+let initInFlight: Promise<Project | null> | null = null;
+let canvasSubscribed = false;
 
 function restoreWorkspace(canvas: Partial<ProjectCanvasData>) {
   const defaults = useCreativeStore.getInitialState();
@@ -79,66 +81,76 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     }
   },
 
-  initProject: async () => {
-    set({ isLoading: true });
-    try {
-      // Subscribe useCanvasStore changes to automatically mark project dirty
-      useCanvasStore.getState().subscribeCanvasChange(() => {
-        get().markDirty();
-      });
+  initProject: () => {
+    // Concurrent callers (React StrictMode double effects, remounts) share one
+    // initialization so a clean data directory creates a single default project.
+    if (initInFlight) return initInFlight;
+    initInFlight = (async () => {
+      set({ isLoading: true });
+      try {
+        // Subscribe useCanvasStore changes to automatically mark project dirty
+        if (!canvasSubscribed) {
+          canvasSubscribed = true;
+          useCanvasStore.getState().subscribeCanvasChange(() => {
+            get().markDirty();
+          });
+        }
 
-      const lastId = typeof localStorage !== 'undefined'
-        ? localStorage.getItem(STORAGE_ACTIVE_PROJECT_KEY)
-        : null;
+        const lastId = typeof localStorage !== 'undefined'
+          ? localStorage.getItem(STORAGE_ACTIVE_PROJECT_KEY)
+          : null;
 
-      let projectToLoad: Project | null = null;
+        let projectToLoad: Project | null = null;
 
-      if (lastId) {
-        try {
-          const resp = await fetch(`/api/v1/projects/${lastId}`);
-          if (resp.ok) {
-            projectToLoad = await resp.json();
+        if (lastId) {
+          try {
+            const resp = await fetch(`/api/v1/projects/${lastId}`);
+            if (resp.ok) {
+              projectToLoad = await resp.json();
+            }
+          } catch {
+            // Fall through to list or create
           }
-        } catch {
-          // Fall through to list or create
         }
-      }
 
-      if (!projectToLoad) {
-        const list = await get().fetchProjects();
-        if (list.length > 0) {
-          projectToLoad = list[0];
+        if (!projectToLoad) {
+          const list = await get().fetchProjects();
+          if (list.length > 0) {
+            projectToLoad = list[0];
+          }
         }
-      }
 
-      if (!projectToLoad) {
-        // Create initial project
-        projectToLoad = await get().createProject('Untitled Project');
-      }
-
-      if (projectToLoad) {
-        if (typeof localStorage !== 'undefined') {
-          localStorage.setItem(STORAGE_ACTIVE_PROJECT_KEY, projectToLoad.id);
+        if (!projectToLoad) {
+          // Create initial project
+          projectToLoad = await get().createProject('Untitled Project');
         }
-        set({
-          currentProject: projectToLoad,
-          isDirty: false,
-          autosaveStatus: 'saved',
-          lastSavedAt: projectToLoad.updated_at,
-          isLoading: false,
-        });
 
-        // Restore canvas layout, viewport, asset references, and generation history
-        restoreWorkspace(projectToLoad.canvas);
-        await get().fetchProjects();
-        return projectToLoad;
+        if (projectToLoad) {
+          if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(STORAGE_ACTIVE_PROJECT_KEY, projectToLoad.id);
+          }
+          set({
+            currentProject: projectToLoad,
+            isDirty: false,
+            autosaveStatus: 'saved',
+            lastSavedAt: projectToLoad.updated_at,
+            isLoading: false,
+          });
+
+          // Restore canvas layout, viewport, asset references, and generation history
+          restoreWorkspace(projectToLoad.canvas);
+          await get().fetchProjects();
+          return projectToLoad;
+        }
+      } catch (err) {
+        console.error('Failed to init project:', err);
+      } finally {
+        set({ isLoading: false });
+        initInFlight = null;
       }
-    } catch (err) {
-      console.error('Failed to init project:', err);
-    } finally {
-      set({ isLoading: false });
-    }
-    return null;
+      return null;
+    })();
+    return initInFlight;
   },
 
   createProject: async (name = 'Untitled Project') => {
