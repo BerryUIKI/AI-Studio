@@ -368,7 +368,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         await get().fetchProjects();
         return false;
       }
-      if (!resp.ok) return false;
+      if (!resp.ok) throw new Error(`Rename failed (HTTP ${resp.status})`);
       const updated: Project = await resp.json();
 
       set((state) => ({
@@ -376,9 +376,11 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
           ? { ...state.currentProject, name: updated.name, revision: updated.revision }
           : state.currentProject,
         projects: state.projects.map((p) => (p.id === projectId ? { ...p, name: updated.name, revision: updated.revision } : p)),
+        saveError: null,
       }));
       return true;
-    } catch {
+    } catch (error) {
+      set({ saveError: error instanceof Error ? error.message : 'Rename failed' });
       return false;
     }
   },
