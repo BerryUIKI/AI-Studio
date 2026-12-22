@@ -38,6 +38,7 @@ export interface ProjectState {
   lastSavedAt: string | null;
   saveConflict: boolean;
   saveError: string | null;
+  projectsUnavailable: boolean;
   autosaveStatus: 'saved' | 'saving' | 'dirty' | 'error';
   isManagerModalOpen: boolean;
 
@@ -63,6 +64,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   lastSavedAt: null,
   saveConflict: false,
   saveError: null,
+  projectsUnavailable: false,
   autosaveStatus: 'saved',
   isManagerModalOpen: false,
 
@@ -71,12 +73,16 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   fetchProjects: async () => {
     try {
       const resp = await fetch('/api/v1/projects');
-      if (!resp.ok) return [];
+      if (!resp.ok) {
+        set({ projectsUnavailable: true });
+        return [];
+      }
       const list: Project[] = await resp.json();
-      set({ projects: list });
+      set({ projects: list, projectsUnavailable: false });
       return list;
     } catch (err) {
       console.error('Failed to list projects:', err);
+      set({ projectsUnavailable: true });
       return [];
     }
   },
@@ -115,6 +121,12 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 
         if (!projectToLoad) {
           const list = await get().fetchProjects();
+          // A failed lookup must not be mistaken for an empty library and
+          // create a blank project while the real projects are unavailable.
+          if (get().projectsUnavailable) {
+            set({ saveError: 'Could not load projects. Retry before creating a new one.' });
+            return null;
+          }
           if (list.length > 0) {
             projectToLoad = list[0];
           }

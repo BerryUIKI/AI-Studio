@@ -126,6 +126,40 @@ describe('Project Persistence & Store Flow', () => {
     expect(useProjectStore.getState().projects).toHaveLength(1);
   });
 
+  it('distinguishes a failed project lookup from an empty library and retries cleanly', async () => {
+    let failList = true;
+    let posts = 0;
+    const existing: Project = { revision: 1, id: 'existing-project', name: 'Existing Project',
+      canvas: { version: 1, nodes: [], edges: [], viewport: { x: 0, y: 0, zoom: 1 }, generationHistory: [] },
+      version: 1, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+
+    globalThis.fetch = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === '/api/v1/projects' && (!init || init.method === 'GET')) {
+        return failList
+          ? { ok: false, status: 503, json: async () => ({}) }
+          : { ok: true, json: async () => [existing] };
+      }
+      if (url === '/api/v1/projects' && init?.method === 'POST') {
+        posts += 1;
+        return { ok: true, json: async () => existing };
+      }
+      return { ok: false, status: 404 };
+    });
+
+    const duringOutage = await useProjectStore.getState().initProject();
+    expect(posts).toBe(0);
+    expect(duringOutage).toBeNull();
+    expect(useProjectStore.getState().projectsUnavailable).toBe(true);
+    expect(useProjectStore.getState().saveError).toContain('Could not load projects');
+
+    failList = false;
+    const afterRetry = await useProjectStore.getState().initProject();
+    expect(posts).toBe(0);
+    expect(afterRetry?.id).toBe('existing-project');
+    expect(useProjectStore.getState().projectsUnavailable).toBe(false);
+    expect(useProjectStore.getState().projects).toHaveLength(1);
+  });
+
   it('restores canvas nodes, edges, viewport, and generation history on loadCanvas', () => {
     const canvasData: ProjectCanvasData = {
       version: 1,
