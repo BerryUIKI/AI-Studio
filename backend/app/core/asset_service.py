@@ -24,18 +24,18 @@ class AssetContent:
 class AssetService:
     store: AssetStore
 
-    async def upload(self, data: bytes, filename: str | None) -> AssetRecord:
+    async def upload(self, data: bytes, filename: str | None, project_id: str | None = None) -> AssetRecord:
         name = sanitize_filename(filename)
         mime, width, height = await run_blocking(validate_and_inspect_media, data, name)
         return await self.store.save_bytes(data, filename=name,
-            media_type='video' if mime.startswith('video/') else 'image', width=width, height=height)
+            media_type='video' if mime.startswith('video/') else 'image', project_id=project_id, width=width, height=height)
 
-    async def upload_base64(self, content: str, filename: str) -> AssetRecord:
+    async def upload_base64(self, content: str, filename: str, project_id: str | None = None) -> AssetRecord:
         try:
             data = base64.b64decode(content, validate=True)
         except (binascii.Error, ValueError) as error:
             raise ValueError(f'Invalid base64 payload: {error}') from error
-        return await self.upload(data, filename)
+        return await self.upload(data, filename, project_id=project_id)
 
     async def get(self, asset_id: str) -> AssetRecord:
         record = await self.store.get_asset(asset_id)
