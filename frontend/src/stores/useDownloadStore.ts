@@ -3,6 +3,9 @@ import { listDownloadTasks } from '../api/modelDownloads';
 import { create } from 'zustand';
 import { useModelHubStore } from './useModelHubStore';
 
+let fetching = false;
+let visibilityListener: (() => void) | null = null;
+
 export type DownloadTaskStatus = 'pending' | 'downloading' | 'paused' | 'completed' | 'failed' | 'cancelled';
 
 export interface DownloadTask {
@@ -53,6 +56,8 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
   toggleDrawer: () => set((state) => ({ isDrawerOpen: !state.isDrawerOpen })),
 
   fetchTasks: async () => {
+    if (fetching) return;
+    fetching = true;
     try {
       {
         const revision = get().revision;
@@ -71,6 +76,8 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
       }
     } catch {
       // Ignore network errors in polling
+    } finally {
+      fetching = false;
     }
   },
 
@@ -155,8 +162,15 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
   startPolling: () => {
     if (get().isPolling) return;
     const timer = setInterval(() => {
-      get().fetchTasks();
+      if (typeof document !== 'undefined' && document.hidden) return;
+      void get().fetchTasks();
     }, 2000) as unknown as number;
+    if (typeof document !== 'undefined' && visibilityListener === null) {
+      visibilityListener = () => {
+        if (!document.hidden && get().isPolling) void get().fetchTasks();
+      };
+      document.addEventListener('visibilitychange', visibilityListener);
+    }
     set({ isPolling: true, pollTimer: timer });
   },
 
@@ -164,6 +178,10 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
     const { pollTimer } = get();
     if (pollTimer !== null) {
       clearInterval(pollTimer);
+    }
+    if (typeof document !== 'undefined' && visibilityListener !== null) {
+      document.removeEventListener('visibilitychange', visibilityListener);
+      visibilityListener = null;
     }
     set({ isPolling: false, pollTimer: null });
   },

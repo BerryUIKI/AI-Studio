@@ -4,6 +4,7 @@ import { ProgressBar } from '../ui/ProgressBar';
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Terminal, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useEngineStore } from '../../stores/useEngineStore';
+import { useVisiblePolling } from '../../hooks/useVisiblePolling';
 
 interface DeploymentDrawerProps {
   isOpen: boolean;
@@ -25,10 +26,12 @@ export const DeploymentDrawer: React.FC<DeploymentDrawerProps> = ({
   const [error, setError] = useState<string | null>(null);
   const logEndRef = useRef<HTMLDivElement | null>(null);
 
-  const { fetchInstances } = useEngineStore();
+  const fetchInstances = useEngineStore((state) => state.fetchInstances);
+  const finishedRef = useRef(false);
 
   useEffect(() => {
     if (!isOpen) return;
+    finishedRef.current = false;
 
     // Reset state
     setPhase('checking');
@@ -42,45 +45,43 @@ export const DeploymentDrawer: React.FC<DeploymentDrawerProps> = ({
       body: mirrorPreset ? JSON.stringify({ mirror_preset: mirrorPreset }) : undefined,
     }).then((response) => { if (!response.ok) throw new Error(ui("ui_installation_request_failed_value", { value1: response.status })); })
       .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : ui("ui_could_not_start_installation")));
+  }, [isOpen, engineType, mirrorPreset]);
 
-    // Poll installation manifest
-    const pollInterval = setInterval(async () => {
-      try {
-        const res = await fetch(`/api/v1/runtime/${engineType}/manifest`);
-        if (res.ok) {
-          const manifest = await res.json();
-          setPhase(manifest.phase);
+  useVisiblePolling(async () => {
+    if (!isOpen || finishedRef.current) return;
+    try {
+      const res = await fetch(`/api/v1/runtime/${engineType}/manifest`);
+      if (res.ok) {
+        const manifest = await res.json();
+        setPhase(manifest.phase);
 
-          if (manifest.last_log_line) {
-            setLogs((prev) => {
-              if (prev[prev.length - 1] !== manifest.last_log_line) {
-                return [...prev.slice(-199), manifest.last_log_line];
-              }
-              return prev;
-            });
-          }
-
-          // Observed phase changes do not imply a measured percentage.
-          switch (manifest.phase) {
-            case 'completed':
-              setIsCompleted(true);
-              clearInterval(pollInterval);
-              fetchInstances();
-              break;
-            case 'failed':
-            case 'interrupted':
-              setError(manifest.error_message || ui("ui_installation_encountered_an_error"));
-              clearInterval(pollInterval);
-              break;
-          }
+        if (manifest.last_log_line) {
+          setLogs((prev) => {
+            if (prev[prev.length - 1] !== manifest.last_log_line) {
+              return [...prev.slice(-199), manifest.last_log_line];
+            }
+            return prev;
+          });
         }
-      } catch {
-        // Continue polling
-      }
-    }, 1500);
 
-    return () => clearInterval(pollInterval);
-  }, [isOpen, engineType, mirrorPreset, fetchInstances]);
+        // Observed phase changes do not imply a measured percentage.
+        switch (manifest.phase) {
+          case 'completed':
+            finishedRef.current = true;
+            setIsCompleted(true);
+            fetchInstances();
+            break;
+          case 'failed':
+          case 'interrupted':
+            finishedRef.current = true;
+            setError(manifest.error_message || ui("ui_installation_encountered_an_error"));
+            break;
+        }
+      }
+    } catch {
+      // Continue polling
+    }
+  }, 1500);
 
   useEffect(() => {
     logEndRef.current?.scrollIntoView({ behavior: 'smooth' });

@@ -20,6 +20,7 @@ import { EngineNotInstalledModal } from './components/launcher/EngineNotInstalle
 import { EngineRemovalDialog } from './components/launcher/EngineRemovalDialog';
 import { openEngineDirectory } from './api/engineLifecycle';
 import { fetchWithSession } from './api/session';
+import { useVisiblePolling } from './hooks/useVisiblePolling';
 import { SetupWizardModal } from './components/launcher/SetupWizardModal';
 import { ExitConfirmDialog, RunningEngineItem } from './components/launcher/ExitConfirmDialog';
 import { FloatingDownloadWidget } from './components/hub/FloatingDownloadWidget';
@@ -164,8 +165,9 @@ export default function App() {
       .catch(() => {});
   };
 
+  useVisiblePolling(refreshStatus, 8000);
+
   useEffect(() => {
-    refreshStatus();
     const handleHash = () => {
       if (window.location.hash === '#manager' || window.location.search.includes('view=manager')) {
         setShowManagerModal(true);
@@ -177,11 +179,9 @@ export default function App() {
     const handleOpenWizard = () => setShowSetupWizard(true);
     window.addEventListener('open-setup-wizard', handleOpenWizard);
 
-    const interval = setInterval(refreshStatus, 8000);
     return () => {
       window.removeEventListener('hashchange', handleHash);
       window.removeEventListener('open-setup-wizard', handleOpenWizard);
-      clearInterval(interval);
     };
   }, []);
 

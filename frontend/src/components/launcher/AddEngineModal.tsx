@@ -58,7 +58,7 @@ export const AddEngineModal: React.FC<AddEngineModalProps> = ({
   const [installEngineType, setInstallEngineType] = useState<'comfyui' | 'webui'>(initialEngineType);
   const [selectedMirror, setSelectedMirror] = useState<string>('china_mainland');
 
-  const { fetchInstances } = useEngineStore();
+  const fetchInstances = useEngineStore((state) => state.fetchInstances);
 
   const scanForEngines = async () => {
     setIsScanning(true);

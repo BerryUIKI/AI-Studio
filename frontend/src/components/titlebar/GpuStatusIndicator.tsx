@@ -1,10 +1,11 @@
 import { formatNumber } from '../../i18n/format';
 import { useUiText } from '../../i18n/useUiText';
-import React, { useEffect, useRef } from 'react';
+import React, { useRef } from 'react';
 import { useHardwareStore } from '../../stores/useHardwareStore';
 import { GpuDetailPopover } from './GpuDetailPopover';
 import { Cloud, Cpu } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
+import { useVisiblePolling } from '../../hooks/useVisiblePolling';
 
 export const GpuStatusIndicator: React.FC = () => {
   const ui = useUiText();
@@ -15,16 +16,8 @@ export const GpuStatusIndicator: React.FC = () => {
   const enterTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const leaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Poll GPU statistics: 3s standard, 1s when detail popover is open
-  useEffect(() => {
-    fetchGpuStats();
-    const intervalMs = isPopoverOpen ? 1000 : 3000;
-    const interval = setInterval(() => {
-      fetchGpuStats();
-    }, intervalMs);
-
-    return () => clearInterval(interval);
-  }, [fetchGpuStats, isPopoverOpen]);
+  // Poll GPU statistics while visible: 3s standard, 1s when detail popover is open
+  useVisiblePolling(fetchGpuStats, isPopoverOpen ? 1000 : 3000);
 
   const handleMouseEnter = () => {
     if (leaveTimerRef.current) {

@@ -48,7 +48,8 @@ export const InstanceCard: React.FC<InstanceCardProps> = ({
   onLaunchFailed,
 }) => {
   const ui = useUiText();
-  const { setActiveView, openEngineView } = useNavigationStore();
+  const setActiveView = useNavigationStore((state) => state.setActiveView);
+  const openEngineView = useNavigationStore((state) => state.openEngineView);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isActing, setIsActing] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);

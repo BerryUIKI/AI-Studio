@@ -1,6 +1,7 @@
 import { useUiText } from '../../i18n/useUiText';
 import { Dialog } from '../ui/Dialog';
 import { useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { Loader2, Maximize2, Sparkles, X } from 'lucide-react';
 import { useCreativeStore } from '../../stores/useCreativeStore';
 import { useCreationReadiness } from './CreationSetup';
@@ -10,7 +11,11 @@ export const UpscaleModal = () => {
   const ui = useUiText();
   const { ready, provider } = useCreationReadiness('upscale');
   const { upscaleModalOpen, referenceImage, closeModals, executeCreativeAction, isGenerating } =
-    useCreativeStore();
+    useCreativeStore(useShallow((state) => ({
+      upscaleModalOpen: state.upscaleModalOpen, referenceImage: state.referenceImage,
+      closeModals: state.closeModals, executeCreativeAction: state.executeCreativeAction,
+      isGenerating: state.isGenerating,
+    })));
   const [scaleFactor, setScaleFactor] = useState<number>(2.0);
   const [upscalerName, setUpscalerName] = useState<string>('R-ESRGAN 4x+');
   const [naturalDim, setNaturalDim] = useState<{ width: number; height: number } | null>(null);

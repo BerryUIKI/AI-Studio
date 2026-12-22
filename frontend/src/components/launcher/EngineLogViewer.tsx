@@ -1,4 +1,5 @@
 import { useUiText } from '../../i18n/useUiText';
+import { useVisiblePolling } from '../../hooks/useVisiblePolling';
 import { Dialog } from '../ui/Dialog';
 import React, { useEffect, useState, useRef } from 'react';
 import { EngineInstance } from '../../stores/useEngineStore';
@@ -40,13 +41,7 @@ export const EngineLogViewer: React.FC<EngineLogViewerProps> = ({
     }
   };
 
-  useEffect(() => {
-    if (isOpen && instance) {
-      fetchLogs();
-      const interval = setInterval(fetchLogs, 4000);
-      return () => clearInterval(interval);
-    }
-  }, [isOpen, instance]);
+  useVisiblePolling(isOpen && instance ? fetchLogs : () => undefined, 4000);
 
   useEffect(() => {
     if (logContainerRef.current) {

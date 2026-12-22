@@ -47,7 +47,10 @@ export const GlobalNavRail: React.FC<GlobalNavRailProps> = ({
   isGenerating = false,
 }) => {
   const ui = useUiText();
-  const { activeView, isRailCollapsed, setActiveView, toggleRail } = useNavigationStore();
+  const activeView = useNavigationStore((state) => state.activeView);
+  const isRailCollapsed = useNavigationStore((state) => state.isRailCollapsed);
+  const setActiveView = useNavigationStore((state) => state.setActiveView);
+  const toggleRail = useNavigationStore((state) => state.toggleRail);
 
   const getEngineStatus = (id: ViewType) => {
     if (id === 'comfyui') {
