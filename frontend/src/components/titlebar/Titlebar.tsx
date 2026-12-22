@@ -285,7 +285,7 @@ export const Titlebar: React.FC<TitlebarProps> = ({
 
         {/* Cloud BYOK Settings Button */}
         <button
-          onClick={onOpenCloud}
+          onClick={() => onOpenCloud()}
           aria-label={ui("ui_cloud_byok")}
           title={ui("ui_configure_byok_cloud_providers_openai_fal_ai_siliconflow")}
           className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-800/80 hover:bg-slate-700/90 text-slate-200 text-xs font-medium border border-slate-700/60 hover:border-slate-600 transition shadow-sm"

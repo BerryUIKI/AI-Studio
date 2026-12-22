@@ -35,9 +35,9 @@ interface CustomProviderInfo {
   key_test_supported?: boolean;
 }
 
-export function ProviderRegistry() {
+export function ProviderRegistry({ initialKind = 'llm' }: { initialKind?: ProviderKind } = {}) {
   const ui = useUiText();
-  const [kind, setKind] = useState<ProviderKind>('llm');
+  const [kind, setKind] = useState<ProviderKind>(initialKind);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<Category | 'all'>('all');
   const [catalog, setCatalog] = useState<{ llm: LlmConfig | null; image: CustomProviderInfo[] }>({ llm: null, image: [] });

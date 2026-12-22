@@ -35,14 +35,20 @@ import { appVersionLabel } from '../../utils/appVersion';
 
 export type SettingsSection = 'general' | 'agent' | 'startup' | 'exit' | 'cloud' | 'engines' | 'about';
 
+type ProviderKind = 'llm' | 'image';
+
 interface SettingsViewProps {
   initialSection?: SettingsSection;
+  initialProviderKind?: ProviderKind;
   onOpenEnvironmentManager?: () => void;
+  onReturnToCanvas?: () => void;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   initialSection = 'general',
+  initialProviderKind = 'llm',
   onOpenEnvironmentManager,
+  onReturnToCanvas,
 }) => {
   const ui = useUiText();
   const [activeSection, setActiveSection] = useState<SettingsSection>(initialSection);
@@ -527,7 +533,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <p className="text-xs text-slate-400 mt-0.5">{t('cloud_desc', currentLang)}</p>
               </div>
 
-              <ProviderRegistry />
+              {onReturnToCanvas && (
+                <button
+                  type="button"
+                  onClick={onReturnToCanvas}
+                  className="self-start rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
+                >
+                  {ui('ui_back_to_canvas')}
+                </button>
+              )}
+              <ProviderRegistry initialKind={initialProviderKind} />
             </div>
           )}
 

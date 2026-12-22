@@ -21,7 +21,7 @@ const provider = (overrides: Record<string, unknown>) => ({
 
 beforeEach(() => {
   useCanvasStore.setState({ nodes: [] });
-  useEngineStore.setState({ instances: [] });
+  useEngineStore.setState({ instances: [], hasLoaded: true });
   useCreationSetupStore.setState({ models: [], providers: [], loading: false, error: null });
 });
 afterEach(cleanup);

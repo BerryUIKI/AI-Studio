@@ -1,5 +1,6 @@
 import { useUiText } from '../../i18n/useUiText';
 import { APP_VERSION } from '../../utils/appVersion';
+import { engineStatusLabel } from '../../utils/engineStatus';
 import { fetchWithSession } from '../../api/session';
 import { Dialog } from '../ui/Dialog';
 import React, { useState, useEffect } from 'react';
@@ -366,7 +367,7 @@ export const EnvironmentManagerModal: React.FC<EnvironmentManagerModalProps> = (
                         : 'bg-slate-700 text-slate-300'
                     }`}
                   >
-                    {status.managed_comfyui.status}
+                    {engineStatusLabel(status.managed_comfyui.status, ui)}
                   </span>
                 </div>
 
@@ -424,7 +425,7 @@ export const EnvironmentManagerModal: React.FC<EnvironmentManagerModalProps> = (
                         : 'bg-slate-700 text-slate-300'
                     }`}
                   >
-                    {status.managed_webui.status}
+                    {engineStatusLabel(status.managed_webui.status, ui)}
                   </span>
                 </div>
 

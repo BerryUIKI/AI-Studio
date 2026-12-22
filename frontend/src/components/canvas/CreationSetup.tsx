@@ -5,6 +5,7 @@ import { useCreationSetupStore, modelsForProvider, providerConnection, localMode
 import { useEngineStore } from '../../stores/useEngineStore';
 import { useCanvasStore } from '../../stores/useCanvasStore';
 import { CreativeActionType } from '../../types/creative';
+import { engineStatusLabel } from '../../utils/engineStatus';
 
 interface CreationSetupProps {
   onCloudSetup: () => void;
@@ -60,7 +61,7 @@ export function CreationSetup({ onCloudSetup, onLocalSetup }: CreationSetupProps
       {!providers.some((item) => providerConnection(item.id) === readiness.connection) && !instances.some((item) => (item.connection_id || item.id) === readiness.connection)
         && readiness.connection && <option value={readiness.connection}>{ui("ui_setup_required")}</option>}
       {providers.filter((provider) => provider.capabilities.some((capability) => ['txt2img', 'img2img', 'inpaint', 'upscale'].includes(capability))).map((provider) => <option key={provider.id} value={providerConnection(provider.id)}>{provider.name}{provider.is_configured ? '' : provider.id.startsWith('custom-') ? ` — ${ui("ui_setup_required")}` : ui("ui_key_needed")}</option>)}
-      {instances.filter((instance) => ['comfyui', 'webui'].includes(instance.type)).map((instance) => <option key={instance.id} value={instance.connection_id || instance.id}>{instance.name} — {instance.status}</option>)}
+      {instances.filter((instance) => ['comfyui', 'webui'].includes(instance.type)).map((instance) => <option key={instance.id} value={instance.connection_id || instance.id}>{instance.name} — {engineStatusLabel(instance.status, ui)}</option>)}
     </select>
     <label htmlFor="creation-model">{ui("ui_model")}</label>
     <select id="creation-model" value={readiness.model} onChange={(event) => useCreativeStore.getState().setModel(event.target.value)} className="max-w-48 rounded border border-slate-700 bg-slate-950 px-2 py-1">

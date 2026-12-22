@@ -1,6 +1,6 @@
 import { useUiText } from '../../i18n/useUiText';
 import { useShallow } from 'zustand/react/shallow';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { Node } from '@xyflow/react';
 import {
   Dices,
@@ -78,6 +78,24 @@ export const CreationDock = ({ onCloudSetup = () => undefined, onLocalSetup = ()
 
   const [showAdvanced, setShowAdvanced] = useState(false);
   const { ready, provider } = useCreationReadiness();
+  const dockRef = useRef<HTMLDivElement | null>(null);
+
+  // Expose the measured dock height so the first-image guide reserves the real space.
+  useEffect(() => {
+    const node = dockRef.current;
+    if (!node || typeof ResizeObserver === 'undefined') return;
+    const update = () => {
+      const height = Math.ceil(node.getBoundingClientRect().height);
+      document.documentElement.style.setProperty('--creation-dock-height', `${height}px`);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    return () => {
+      observer.disconnect();
+      document.documentElement.style.removeProperty('--creation-dock-height');
+    };
+  }, []);
 
   const aspectRatios = ['1:1', '16:9', '9:16', '4:3'];
 
@@ -95,7 +113,7 @@ export const CreationDock = ({ onCloudSetup = () => undefined, onLocalSetup = ()
 
   return (
     <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 w-full max-w-3xl max-h-[70vh] overflow-y-auto px-4 pointer-events-none">
-      <div className="bg-slate-900/95 backdrop-blur-2xl border border-slate-800/90 rounded-2xl p-3 shadow-2xl shadow-slate-950/80 pointer-events-auto flex flex-col gap-2.5">
+      <div ref={dockRef} className="bg-slate-900/95 backdrop-blur-2xl border border-slate-800/90 rounded-2xl p-3 shadow-2xl shadow-slate-950/80 pointer-events-auto flex flex-col gap-2.5">
         {selectedImage && !selectedImage.data.isGenerating && (
           <FloatingCardToolbar nodeId={selectedImage.id} data={selectedImage.data} />
         )}
@@ -168,7 +186,7 @@ export const CreationDock = ({ onCloudSetup = () => undefined, onLocalSetup = ()
               onClick={() =>
                 executeCreativeAction({ action: referenceImage ? 'img2video' : 'txt2video' })
               }
-              disabled={!prompt.trim() || isGenerating}
+              disabled={!prompt.trim() || isGenerating || !ready}
               className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-purple-600/90 hover:bg-purple-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-medium shadow-lg shadow-purple-600/25 transition whitespace-nowrap"
               title={ui("ui_experimental_video_generation_integration_unverified")}
             >

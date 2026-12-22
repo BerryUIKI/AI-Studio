@@ -42,6 +42,8 @@ export interface SaveEngineConfigResult {
 interface EngineState {
   instances: EngineInstance[];
   isLoading: boolean;
+  /** True once the first instance list response has been observed. */
+  hasLoaded: boolean;
   error: string | null;
   searchQuery: string;
 
@@ -117,12 +119,13 @@ export const defaultBuiltinInstances: EngineInstance[] = [
 export const useEngineStore = create<EngineState>((set, get) => ({
   instances: defaultBuiltinInstances,
   isLoading: false,
+  hasLoaded: false,
   error: null,
   searchQuery: '',
 
   setSearchQuery: (query: string) => set({ searchQuery: query }),
 
-  setInstances: (instances: EngineInstance[]) => set({ instances }),
+  setInstances: (instances: EngineInstance[]) => set({ instances, hasLoaded: true }),
 
   fetchInstances: async () => {
     set({ isLoading: true, error: null });
@@ -131,14 +134,14 @@ export const useEngineStore = create<EngineState>((set, get) => ({
       if (res.ok) {
         const data = await res.json();
         if (data.instances && Array.isArray(data.instances)) {
-          set({ instances: data.instances, isLoading: false });
+          set({ instances: data.instances, isLoading: false, hasLoaded: true });
           return;
         }
       }
-      set({ isLoading: false });
+      set({ isLoading: false, hasLoaded: true });
     } catch {
       // Fallback preserves initial default instances when backend is offline or starting
-      set({ isLoading: false });
+      set({ isLoading: false, hasLoaded: true });
     }
   },
 
