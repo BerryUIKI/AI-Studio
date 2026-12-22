@@ -20,7 +20,7 @@ export const CanvasAgentPrompt: React.FC<CanvasAgentPromptProps> = ({
   const ui = useUiText();
   const [prompt, setPrompt] = useState('');
   const [mode, setMode] = useState<'workspace' | 'generate'>('workspace');
-  const { addWorkspaceFrame } = useCanvasStore();
+  const addWorkspaceFrame = useCanvasStore((state) => state.addWorkspaceFrame);
   const executeCreativeAction = useCreativeStore((state) => state.executeCreativeAction);
 
   if (!isOpen) return null;

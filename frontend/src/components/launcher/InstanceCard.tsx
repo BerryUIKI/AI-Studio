@@ -82,7 +82,7 @@ export const InstanceCard: React.FC<InstanceCardProps> = ({
     }
   };
 
-  const { getEffectiveLanguage } = useSettingsStore();
+  const getEffectiveLanguage = useSettingsStore((state) => state.getEffectiveLanguage);
   const lang = getEffectiveLanguage();
   const Icon = getIcon();
   const isRunning = instance.status === 'running';

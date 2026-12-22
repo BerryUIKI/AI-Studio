@@ -8,15 +8,12 @@ import { useCanvasStore } from '../../stores/useCanvasStore';
 export const WorkspaceFrameNode = memo(({ id, data, selected }: NodeProps) => {
   const ui = useUiText();
   const frameData = data as unknown as WorkspaceFrameData;
-  const { removeNode, nodes } = useCanvasStore();
+  const removeNode = useCanvasStore((state) => state.removeNode);
+  const containedCount = useCanvasStore((state) =>
+    state.nodes.filter((n) => n.id !== id && n.type === 'imageCard').length);
 
   const width = frameData.width || 820;
   const height = frameData.height || 520;
-
-  // Count items conceptually inside or assigned to this frame
-  const containedCount = nodes.filter(
-    (n) => n.id !== id && n.type === 'imageCard'
-  ).length;
 
   const handleRemove = (e: React.MouseEvent) => {
     e.stopPropagation();

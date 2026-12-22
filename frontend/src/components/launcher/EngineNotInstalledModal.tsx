@@ -24,7 +24,7 @@ export const EngineNotInstalledModal: React.FC<EngineNotInstalledModalProps> = (
   onLocate,
 }) => {
   const ui = useUiText();
-  const { getEffectiveLanguage } = useSettingsStore();
+  const getEffectiveLanguage = useSettingsStore((state) => state.getEffectiveLanguage);
   const lang = getEffectiveLanguage();
 
   if (!isOpen || !instance) return null;

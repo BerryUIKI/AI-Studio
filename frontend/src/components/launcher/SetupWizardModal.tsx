@@ -136,7 +136,7 @@ export const SetupWizardModal: React.FC<SetupWizardModalProps> = ({
   onNavigateToAgent,
 }) => {
   const ui = useUiText();
-  const { getEffectiveLanguage } = useSettingsStore();
+  const getEffectiveLanguage = useSettingsStore((state) => state.getEffectiveLanguage);
   const lang = getEffectiveLanguage();
   const isZh = lang === 'zh-CN';
 
