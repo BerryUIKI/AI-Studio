@@ -69,14 +69,17 @@ export const ProjectManagerModal: React.FC<ProjectManagerModalProps> = ({ isOpen
   };
 
   const handleSaveRename = async (id: string) => {
-    if (editName.trim()) {
-      if (!await renameProject(id, editName.trim())) return;
+    const trimmed = editName.trim();
+    if (!trimmed) {
+      setEditingId(null);
+      return;
     }
+    if (!await renameProject(id, trimmed)) return;
     setEditingId(null);
   };
 
   const handleDelete = async (id: string) => {
-    await deleteProject(id);
+    if (!await deleteProject(id)) return;
     setConfirmDeleteId(null);
   };
 

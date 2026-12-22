@@ -207,6 +207,24 @@ def test_creative_asset_upload_endpoint():
     assert len(content_resp.content) == len(DUMMY_PNG_BYTES)
 
 
+def test_creative_asset_upload_binds_to_project():
+    """Uploading with project_id keeps the asset retrievable for that project."""
+    project_resp = client.post("/api/v1/projects", json={"name": "Upload project"})
+    assert project_resp.status_code == 200
+    project_id = project_resp.json()["id"]
+    resp = client.post(
+        "/api/v1/creative/upload",
+        files={"file": ("bound.png", io.BytesIO(DUMMY_PNG_BYTES), "image/png")},
+        data={"project_id": project_id},
+    )
+    assert resp.status_code == 200
+    asset = resp.json()
+    assert asset["project_id"] == project_id
+    listed = client.get(f"/api/v1/assets?project_id={project_id}")
+    assert listed.status_code == 200
+    assert any(item["id"] == asset["id"] for item in listed.json())
+
+
 def test_api_creative_execute_endpoint(mock_engine_manager):
     """Verify FastAPI /api/v1/creative/execute endpoint."""
     b64_dummy = base64.b64encode(DUMMY_PNG_BYTES).decode("utf-8")

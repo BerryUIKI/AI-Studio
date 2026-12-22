@@ -32,6 +32,8 @@ export function FirstImageGuide({ onCloudSetup, onLocalSetup, onOpenModels }: Fi
   const models = useCreationSetupStore((state) => state.models);
   const providers = useCreationSetupStore((state) => state.providers);
   const loading = useCreationSetupStore((state) => state.loading);
+  const enginesLoaded = useEngineStore((state) => state.hasLoaded);
+  const checking = loading || !enginesLoaded;
   const readiness = useCreationReadiness();
   const prompt = useCreativeStore((state) => state.prompt);
 
@@ -41,7 +43,9 @@ export function FirstImageGuide({ onCloudSetup, onLocalSetup, onOpenModels }: Fi
     if (configured.length === 0) {
       return {
         state: 'needs-work',
-        reason: usable.length
+        reason: loading
+          ? ui('ui_guide_checking')
+          : usable.length
           ? ui('ui_guide_cloud_no_key')
           : ui('ui_guide_cloud_none'),
         action: ui('ui_guide_cloud_action'),
@@ -56,9 +60,12 @@ export function FirstImageGuide({ onCloudSetup, onLocalSetup, onOpenModels }: Fi
         : ui('ui_guide_cloud_select', { name: providerLabel(configured[0].name) }),
       action: ui('ui_guide_cloud_start'),
     };
-  }, [providers, readiness.provider, ui]);
+  }, [providers, readiness.provider, loading, ui]);
 
   const local = useMemo<Verdict>(() => {
+    if (!enginesLoaded) {
+      return { state: 'needs-work', reason: ui('ui_guide_checking'), action: ui('ui_guide_local_install') };
+    }
     const engines = instances.filter((instance) => instance.type === 'comfyui' || instance.type === 'webui');
     if (engines.length === 0) {
       return { state: 'needs-work', reason: ui('ui_guide_local_none'), action: ui('ui_guide_local_install') };
@@ -93,14 +100,14 @@ export function FirstImageGuide({ onCloudSetup, onLocalSetup, onOpenModels }: Fi
         : ui('ui_guide_local_models_ready', { count: String(usable.length) }),
       action: ui('ui_guide_local_start'),
     };
-  }, [instances, models, readiness.engine, readiness.ready, ui]);
+  }, [instances, models, readiness.engine, readiness.ready, enginesLoaded, ui]);
 
   if (nodeCount > 0) return null;
 
   return (
     <section
       aria-label={ui('ui_guide_title')}
-      className="pointer-events-none absolute inset-x-0 top-0 bottom-[15.5rem] z-10 flex items-center justify-center p-6"
+      className="pointer-events-none absolute inset-x-0 top-0 bottom-[calc(var(--creation-dock-height,15.5rem)+0.75rem)] z-10 flex items-center justify-center overflow-y-auto p-6"
     >
       <div className="pointer-events-auto w-full max-w-2xl rounded-2xl border border-white/[0.08] bg-slate-900/80 p-6 shadow-2xl backdrop-blur-sm">
         <div className="flex items-center gap-2.5">
@@ -122,15 +129,15 @@ export function FirstImageGuide({ onCloudSetup, onLocalSetup, onOpenModels }: Fi
             icon={<Cloud className="h-4 w-4" />}
             title={ui('ui_guide_cloud_title')}
             verdict={cloud}
-            loading={loading}
-            onAction={cloud.state === 'ready' ? undefined : onCloudSetup}
+            loading={checking}
+            onAction={cloud.state === 'ready' || checking ? undefined : onCloudSetup}
           />
           <PathCard
             icon={<Cpu className="h-4 w-4" />}
             title={ui('ui_guide_local_title')}
             verdict={local}
-            loading={loading}
-            onAction={local.state === 'ready' ? undefined : local.action === ui('ui_guide_local_models') ? onOpenModels : onLocalSetup}
+            loading={checking}
+            onAction={local.state === 'ready' || checking ? undefined : local.action === ui('ui_guide_local_models') ? onOpenModels : onLocalSetup}
           />
         </div>
 

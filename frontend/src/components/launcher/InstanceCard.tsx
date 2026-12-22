@@ -20,6 +20,7 @@ import { EngineInstance, StartEngineResult } from '../../stores/useEngineStore';
 import { useNavigationStore } from '../../stores/useNavigationStore';
 import { useSettingsStore } from '../../stores/useSettingsStore';
 import { t } from '../../i18n/translations';
+import { engineStatusLabel } from '../../utils/engineStatus';
 
 interface InstanceCardProps {
   instance: EngineInstance;
@@ -182,7 +183,7 @@ export const InstanceCard: React.FC<InstanceCardProps> = ({
                     : 'bg-slate-500'
                 }`}
               />
-              <span className="capitalize">{instance.status.replace('_', ' ')}</span>
+              <span>{engineStatusLabel(instance.status, ui)}</span>
             </span>
 
             {/* Context Menu Button (for non-builtins) */}

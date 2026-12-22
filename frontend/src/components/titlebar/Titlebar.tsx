@@ -26,6 +26,7 @@ import { isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { GpuStatusIndicator } from './GpuStatusIndicator';
 import { useProjectStore } from '../../stores/useProjectStore';
+import { APP_VERSION } from '../../utils/appVersion';
 import { useEngineStore } from '../../stores/useEngineStore';
 
 export interface ComfyStatus {
@@ -210,7 +211,7 @@ export const Titlebar: React.FC<TitlebarProps> = ({
           <span className="hidden md:inline font-semibold text-xs tracking-wide text-slate-100">
             {ui("ui_berry_ai_studio")}</span>
           <span className="hidden xl:inline text-[10px] font-mono font-medium px-1.5 py-0.2 rounded bg-indigo-500/10 text-indigo-300 border border-indigo-500/20">
-            {ui("ui_v0_1_0")}</span>
+            {ui("ui_version_label", { version: APP_VERSION })}</span>
         </div>
       </div>
 
@@ -284,7 +285,7 @@ export const Titlebar: React.FC<TitlebarProps> = ({
 
         {/* Cloud BYOK Settings Button */}
         <button
-          onClick={onOpenCloud}
+          onClick={() => onOpenCloud()}
           aria-label={ui("ui_cloud_byok")}
           title={ui("ui_configure_byok_cloud_providers_openai_fal_ai_siliconflow")}
           className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-800/80 hover:bg-slate-700/90 text-slate-200 text-xs font-medium border border-slate-700/60 hover:border-slate-600 transition shadow-sm"

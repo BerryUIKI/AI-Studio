@@ -31,17 +31,24 @@ import {
   VERIFIED_UI_LANGUAGES,
 } from '../../i18n/translations';
 import { ProviderRegistry } from '../cloud/ProviderRegistry';
+import { appVersionLabel } from '../../utils/appVersion';
 
 export type SettingsSection = 'general' | 'agent' | 'startup' | 'exit' | 'cloud' | 'engines' | 'about';
 
+type ProviderKind = 'llm' | 'image';
+
 interface SettingsViewProps {
   initialSection?: SettingsSection;
+  initialProviderKind?: ProviderKind;
   onOpenEnvironmentManager?: () => void;
+  onReturnToCanvas?: () => void;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   initialSection = 'general',
+  initialProviderKind = 'llm',
   onOpenEnvironmentManager,
+  onReturnToCanvas,
 }) => {
   const ui = useUiText();
   const [activeSection, setActiveSection] = useState<SettingsSection>(initialSection);
@@ -186,7 +193,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
         {/* Footer info in sidebar */}
         <div className="px-2 py-3 border-t border-white/[0.06] text-[11px] text-slate-500">
-          <span>{ui("ui_v0_1_0_multi_platform")}</span>
+          <span>{ui("ui_version_multi_platform", { version: appVersionLabel() })}</span>
         </div>
       </aside>
 
@@ -526,7 +533,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <p className="text-xs text-slate-400 mt-0.5">{t('cloud_desc', currentLang)}</p>
               </div>
 
-              <ProviderRegistry />
+              {onReturnToCanvas && (
+                <button
+                  type="button"
+                  onClick={onReturnToCanvas}
+                  className="self-start rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
+                >
+                  {ui('ui_back_to_canvas')}
+                </button>
+              )}
+              <ProviderRegistry initialKind={initialProviderKind} />
             </div>
           )}
 
@@ -568,7 +584,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div className="p-6 rounded-2xl bg-slate-900/60 border border-white/[0.08] space-y-3">
                 <div className="flex items-center space-x-2 text-indigo-400 text-xs font-bold uppercase tracking-wider">
                   <Info className="w-4 h-4" />
-                  <span>{ui("ui_berry_ai_studio_v0_1_0")}</span>
+                  <span>{ui("ui_berry_ai_studio_version", { version: appVersionLabel() })}</span>
                 </div>
                 <p className="text-xs text-slate-300 leading-relaxed">
                   {ui("ui_a_high_performance_creative_studio_for_generative_ai")}</p>

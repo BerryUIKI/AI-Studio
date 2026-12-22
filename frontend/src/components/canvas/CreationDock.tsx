@@ -1,6 +1,6 @@
 import { useUiText } from '../../i18n/useUiText';
 import { useShallow } from 'zustand/react/shallow';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { Node } from '@xyflow/react';
 import {
   Dices,
@@ -78,6 +78,24 @@ export const CreationDock = ({ onCloudSetup = () => undefined, onLocalSetup = ()
 
   const [showAdvanced, setShowAdvanced] = useState(false);
   const { ready, provider } = useCreationReadiness();
+  const dockRef = useRef<HTMLDivElement | null>(null);
+
+  // Expose the measured dock height so the first-image guide reserves the real space.
+  useEffect(() => {
+    const node = dockRef.current;
+    if (!node || typeof ResizeObserver === 'undefined') return;
+    const update = () => {
+      const height = Math.ceil(node.getBoundingClientRect().height);
+      document.documentElement.style.setProperty('--creation-dock-height', `${height}px`);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    return () => {
+      observer.disconnect();
+      document.documentElement.style.removeProperty('--creation-dock-height');
+    };
+  }, []);
 
   const aspectRatios = ['1:1', '16:9', '9:16', '4:3'];
 
@@ -95,7 +113,7 @@ export const CreationDock = ({ onCloudSetup = () => undefined, onLocalSetup = ()
 
   return (
     <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 w-full max-w-3xl max-h-[70vh] overflow-y-auto px-4 pointer-events-none">
-      <div className="bg-slate-900/95 backdrop-blur-2xl border border-slate-800/90 rounded-2xl p-3 shadow-2xl shadow-slate-950/80 pointer-events-auto flex flex-col gap-2.5">
+      <div ref={dockRef} className="bg-slate-900/95 backdrop-blur-2xl border border-slate-800/90 rounded-2xl p-3 shadow-2xl shadow-slate-950/80 pointer-events-auto flex flex-col gap-2.5">
         {selectedImage && !selectedImage.data.isGenerating && (
           <FloatingCardToolbar nodeId={selectedImage.id} data={selectedImage.data} />
         )}
@@ -168,7 +186,7 @@ export const CreationDock = ({ onCloudSetup = () => undefined, onLocalSetup = ()
               onClick={() =>
                 executeCreativeAction({ action: referenceImage ? 'img2video' : 'txt2video' })
               }
-              disabled={!prompt.trim() || isGenerating}
+              disabled={!prompt.trim() || isGenerating || !ready}
               className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-purple-600/90 hover:bg-purple-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-medium shadow-lg shadow-purple-600/25 transition whitespace-nowrap"
               title={ui("ui_experimental_video_generation_integration_unverified")}
             >
@@ -263,38 +281,44 @@ export const CreationDock = ({ onCloudSetup = () => undefined, onLocalSetup = ()
             {/* CFG Scale Slider */}
             <div className="flex flex-col gap-1 bg-slate-950/40 p-2 rounded-xl border border-slate-800/80">
               <div className="flex justify-between items-center text-[11px]">
-                <span className="text-slate-300 font-medium">{ui("ui_cfg_scale_prompt_guidance")}</span>
-                <span className="font-mono text-indigo-400">{cfgScale}</span>
+                <label htmlFor="creation-cfg-scale" className="text-slate-300 font-medium">{ui("ui_cfg_scale_prompt_guidance")}</label>
+                <span id="creation-cfg-scale-value" aria-hidden="true" className="font-mono text-indigo-400">{cfgScale}</span>
               </div>
               <input
+                id="creation-cfg-scale"
                 type="range"
                 min="1"
                 max="20"
                 step="0.5"
                 value={cfgScale}
+                aria-valuetext={String(cfgScale)}
+                aria-describedby="creation-cfg-scale-help"
                 onChange={(e) => setCfgScale(parseFloat(e.target.value))}
                 className="w-full accent-indigo-500 cursor-pointer"
               />
-              <span className="text-[10px] text-slate-500">
+              <span id="creation-cfg-scale-help" className="text-[10px] text-slate-500">
                 {ui("ui_higher_strictly_adheres_to_prompt_lower_more_creative")}</span>
             </div>
 
             {/* Inference Steps Slider */}
             <div className="flex flex-col gap-1 bg-slate-950/40 p-2 rounded-xl border border-slate-800/80">
               <div className="flex justify-between items-center text-[11px]">
-                <span className="text-slate-300 font-medium">{ui("ui_sampling_steps")}</span>
-                <span className="font-mono text-indigo-400">{steps}</span>
+                <label htmlFor="creation-steps" className="text-slate-300 font-medium">{ui("ui_sampling_steps")}</label>
+                <span id="creation-steps-value" aria-hidden="true" className="font-mono text-indigo-400">{steps}</span>
               </div>
               <input
+                id="creation-steps"
                 type="range"
                 min="10"
                 max="50"
                 step="1"
                 value={steps}
+                aria-valuetext={String(steps)}
+                aria-describedby="creation-steps-help"
                 onChange={(e) => setSteps(parseInt(e.target.value, 10))}
                 className="w-full accent-indigo-500 cursor-pointer"
               />
-              <span className="text-[10px] text-slate-500">
+              <span id="creation-steps-help" className="text-[10px] text-slate-500">
                 {ui("ui_standard_20_steps_higher_increases_quality_but_requires")}</span>
             </div>
 
@@ -302,19 +326,22 @@ export const CreationDock = ({ onCloudSetup = () => undefined, onLocalSetup = ()
             {referenceImage && (
               <div className="flex flex-col gap-1 bg-slate-950/40 p-2 rounded-xl border border-slate-800/80">
                 <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-slate-300 font-medium">{ui("ui_denoising_strength")}</span>
-                  <span className="font-mono text-indigo-400">{denoise}</span>
+                  <label htmlFor="creation-denoise" className="text-slate-300 font-medium">{ui("ui_denoising_strength")}</label>
+                  <span id="creation-denoise-value" aria-hidden="true" className="font-mono text-indigo-400">{denoise}</span>
                 </div>
                 <input
+                  id="creation-denoise"
                   type="range"
                   min="0.1"
                   max="1.0"
                   step="0.05"
                   value={denoise}
+                  aria-valuetext={String(denoise)}
+                  aria-describedby="creation-denoise-help"
                   onChange={(e) => setDenoise(parseFloat(e.target.value))}
                   className="w-full accent-indigo-500 cursor-pointer"
                 />
-                <span className="text-[10px] text-slate-500">
+                <span id="creation-denoise-help" className="text-[10px] text-slate-500">
                   {ui("ui_0_3_subtle_touch_up_0_75_major")}</span>
               </div>
             )}

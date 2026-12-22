@@ -33,6 +33,7 @@ import { useEngineStore, type EngineInstance } from './stores/useEngineStore';
 import { useSettingsStore } from './stores/useSettingsStore';
 import { useNavigationStore } from './stores/useNavigationStore';
 import { useProjectStore } from './stores/useProjectStore';
+import { useCreationSetupStore } from './stores/useCreationSetupStore';
 import { isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 
@@ -66,6 +67,7 @@ export default function App() {
   const [showExitDialog, setShowExitDialog] = useState<boolean>(false);
   const [showSetupWizard, setShowSetupWizard] = useState<boolean>(false);
   const [showProjectModal, setShowProjectModal] = useState<boolean>(false);
+  const [modelAccessKind, setModelAccessKind] = useState<'image' | 'llm'>('image');
 
   const { instances, fetchInstances, saveEngineConfig } = useEngineStore(useShallow((state) => ({
     instances: state.instances, fetchInstances: state.fetchInstances, saveEngineConfig: state.saveEngineConfig,
@@ -74,7 +76,14 @@ export default function App() {
     exitPolicy: state.exitPolicy, setExitPolicy: state.setExitPolicy, defaultLandingView: state.defaultLandingView,
   })));
   const setActiveView = useNavigationStore((state) => state.setActiveView);
-  const openModelAccess = () => setActiveView('settings');
+  const openModelAccess = (kind: 'image' | 'llm' = 'image') => {
+    setModelAccessKind(kind);
+    setActiveView('settings');
+  };
+  const returnToCanvas = () => {
+    void useCreationSetupStore.getState().refresh();
+    setActiveView('canvas');
+  };
   const projectId = useProjectStore((state) => state.currentProject?.id);
   const { initProject, flushPendingSave } = useProjectStore(useShallow((state) => ({
     initProject: state.initProject, flushPendingSave: state.flushPendingSave,
@@ -453,8 +462,11 @@ export default function App() {
             ),
             settings: (
               <SettingsView
+                key={`settings-${modelAccessKind}`}
                 initialSection="cloud"
+                initialProviderKind={modelAccessKind}
                 onOpenEnvironmentManager={() => setShowManagerModal(true)}
+                onReturnToCanvas={returnToCanvas}
               />
             ),
           }}

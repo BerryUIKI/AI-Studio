@@ -181,6 +181,8 @@ export const useCreativeStore = create<CreativeState>((set, get) => ({
     if (isSourceDependent && s.connectionId !== 'volcengine' && !override?.aspect_ratio) {
       delete payload.aspect_ratio;
     }
+    const submittedAction = payload.action;
+    const submittedPrompt = payload.prompt;
 
     // Prepare placeholder card on canvas
     const canvasStore = useCanvasStore.getState();
@@ -220,7 +222,7 @@ export const useCreativeStore = create<CreativeState>((set, get) => ({
       mediaType: isVideo ? 'video' : 'image',
       width: placeholderW,
       height: placeholderH,
-      label: s.prompt,
+      label: submittedPrompt,
       isGenerating: true,
       generationStage: 'Submitting task...',
       generationProgress: 0,
@@ -283,7 +285,7 @@ export const useCreativeStore = create<CreativeState>((set, get) => ({
         width: result.width,
         height: result.height,
         provenance: result.provenance,
-        label: result.provenance?.prompt || s.prompt,
+        label: result.provenance?.prompt || submittedPrompt,
         isGenerating: false,
         generationStage: 'Done',
         generationProgress: 100,
@@ -310,8 +312,8 @@ export const useCreativeStore = create<CreativeState>((set, get) => ({
 
       useCanvasStore.getState().addGenerationHistory({
         id: `gen_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        action: s.referenceImage ? (s.inpaintModalOpen ? 'inpaint' : 'img2img') : 'txt2img',
-        prompt: s.prompt,
+        action: result.provenance?.action || submittedAction,
+        prompt: result.provenance?.prompt || submittedPrompt,
         timestamp: new Date().toISOString(),
         assetId: result.asset_id,
         imageUrl: result.image_url || result.video_url,
@@ -337,8 +339,10 @@ export const useCreativeStore = create<CreativeState>((set, get) => ({
   },
 
   uploadCanvasImage: async (file, position) => {
+    const originatingProjectId = useProjectStore.getState().currentProject?.id;
     const formData = new FormData();
     formData.append('file', file);
+    if (originatingProjectId) formData.append('project_id', originatingProjectId);
 
     try {
       const resp = await fetchWithSession('/api/v1/creative/upload', {
@@ -399,6 +403,13 @@ export const useCreativeStore = create<CreativeState>((set, get) => ({
         height: resolvedHeight || 512,
         label: asset.filename,
       };
+
+      if (useProjectStore.getState().currentProject?.id !== originatingProjectId) {
+        if (originatingProjectId) {
+          set({ generationNotice: 'Imported image saved to the original project; reopen it to use the image.' });
+        }
+        return;
+      }
 
       const newCardNode = {
         id: cardId,

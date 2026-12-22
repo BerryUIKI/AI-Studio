@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 from typing import Any, AsyncIterator, Dict, List, Optional
 
-from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect, UploadFile, File, status
+from fastapi import FastAPI, Form, HTTPException, Request, WebSocket, WebSocketDisconnect, UploadFile, File, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel
@@ -918,20 +918,21 @@ app.include_router(create_creative_router(lambda: CreationServices(task_store, c
 
 
 @app.post("/api/v1/creative/upload", response_model=AssetRecord)
-async def upload_creative_asset(file: UploadFile = File(...)) -> AssetRecord:
-    return await AssetService(asset_store).upload(await file.read(), file.filename)
+async def upload_creative_asset(file: UploadFile = File(...), project_id: Optional[str] = Form(default=None)) -> AssetRecord:
+    return await AssetService(asset_store).upload(await file.read(), file.filename, project_id=project_id)
 
 
 class AssetUploadBase64Request(BaseModel):
     filename: str
     content_base64: str
     media_type: str = "image"
+    project_id: Optional[str] = None
 
 
 @app.post("/api/v1/creative/upload-base64", response_model=AssetRecord)
 async def upload_creative_asset_base64(req: AssetUploadBase64Request) -> AssetRecord:
     try:
-        return await AssetService(asset_store).upload_base64(req.content_base64, req.filename)
+        return await AssetService(asset_store).upload_base64(req.content_base64, req.filename, project_id=req.project_id)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
 
